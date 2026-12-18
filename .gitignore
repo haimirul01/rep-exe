@@ -1,0 +1,24 @@
+# macOS and local editor state
+.DS_Store
+*.swp
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# Xcode and Swift build products
+DerivedData/
+build/
+.build/
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.ipa
+*.profdata
+*.profraw
+*.mobileprovision
+*.p12
+
+# Node tooling. Keep the distributable Scriptable script under dist/.
+node_modules/
+npm-debug.log*

@@ -1,0 +1,259 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import WidgetKit
+
+enum FlameCycle {
+  static let interval = 0.14
+  static func frame(at time: TimeInterval, reduceMotion: Bool) -> Int {
+    reduceMotion ? 0 : Int(time / interval) % 8
+  }
+}
+
+struct ContentView: View {
+  @Environment(\.verticalSizeClass) private var verticalSize
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var history: History?
+  @State private var today = Day.key()
+  @State private var issue: String?
+  @State private var panel: Panel?
+  @State private var importing = false
+  @State private var candidate: History?
+  private let store: Store = {
+    #if DEBUG && targetEnvironment(simulator)
+      if ProcessInfo.processInfo.arguments.contains("-sampleHistory") {
+        return Sample.store
+      }
+    #endif
+    return Store()
+  }()
+  enum Panel: String, Identifiable {
+    case goal, collection, widget
+    var id: String { rawValue }
+  }
+
+  var body: some View {
+    ZStack {
+      Color.night.ignoresSafeArea()
+      if let history {
+        let stats = Stats(history, today)
+        dashboard(stats, history.revision)
+          .sheet(item: $panel) { item in
+            switch item {
+            case .collection: CollectionView(stats: stats)
+            case .goal:
+              GoalView(stats: stats) { value in
+                panel = nil
+                save(.goal(value), revision: history.revision)
+              }.presentationDetents([.height(330)])
+            case .widget:
+              VStack(spacing: 24) {
+                HStack {
+                  Text("Large widget").font(.headline)
+                  Spacer()
+                  Button("Done") { panel = nil }
+                }
+                LargeFace(stats: stats, revision: nil)
+                  .aspectRatio(0.96, contentMode: .fit).clipShape(
+                    RoundedRectangle(cornerRadius: 30)
+                  )
+                  .allowsHitTesting(false)
+                Text("Add REP.EXE from the Home Screen widget gallery.").font(.footnote)
+              }.padding().presentationDragIndicator(.visible)
+            }
+          }
+      } else {
+        Button("Retry shared storage", action: refresh)
+      }
+    }
+    .preferredColorScheme(.dark).tint(.ice)
+    .onAppear(perform: refresh)
+    .onChange(of: phase) { if phase == .active { refresh() } }
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+    ) { _ in
+      panel = nil
+      refresh()
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+    .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+      do {
+        let url = try result.get()
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        candidate = try JSONDecoder().decode(History.self, from: Data(contentsOf: url)).checked()
+      } catch { issue = error.localizedDescription }
+    }
+    .alert(
+      "Import Scriptable history?",
+      isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } }),
+      presenting: candidate
+    ) { data in
+      Button("Import") { save(.restore(data), revision: history?.revision ?? -1) }
+      Button("Cancel", role: .cancel) {}
+    } message: { data in
+      Text(
+        "\(data.days.count) workouts and \(data.targets.count) goal changes. This is a one-time copy."
+      )
+    }
+    .alert("REP.EXE", isPresented: Binding(get: { issue != nil }, set: { _ in issue = nil })) {
+      Button("OK") {}
+    } message: {
+      Text(issue ?? "")
+    }
+  }
+
+  func refresh() {
+    do {
+      today = Day.key()
+      history = try store.read()
+    } catch { issue = error.localizedDescription }
+  }
+
+  func save(_ edit: History.Edit, revision: Int) {
+    do {
+      history = try store.commit(edit, day: today, revision: revision)
+      WidgetCenter.shared.reloadTimelines(ofKind: "REPFlame")
+    } catch {
+      refresh()
+      issue = error.localizedDescription
+    }
+  }
+
+  func dashboard(_ s: Stats, _ revision: Int) -> some View {
+    VStack(spacing: 0) {
+      ScrollView {
+        VStack(spacing: 0) {
+          HStack {
+            Wordmark()
+            Spacer()
+            Menu {
+              Button("Weekly goal", systemImage: "target") { panel = .goal }
+              Button("Flames & achievements", systemImage: "trophy") { panel = .collection }
+              Button("Widget preview", systemImage: "square.grid.2x2") { panel = .widget }
+              Button("Import Scriptable JSON", systemImage: "square.and.arrow.down") {
+                importing = true
+              }
+            } label: {
+              Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel("Options")
+          }.padding(.leading, 24).padding(.trailing, 14)
+          Button {
+            panel = .collection
+          } label: {
+            let compact = verticalSize == .compact
+            let layout =
+              compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+              Group {
+                if reduceMotion {
+                  Landscape(flame: s.flame)
+                } else {
+                  TimelineView(
+                    .animation(
+                      minimumInterval: FlameCycle.interval,
+                      paused: phase != .active || panel != nil)
+                  ) { time in
+                    let index = FlameCycle.frame(
+                      at: time.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
+                    Landscape(flame: s.flame, frame: index)
+                  }
+                }
+              }.aspectRatio(2.05, contentMode: .fit)
+                .frame(maxWidth: compact ? 260 : .infinity)
+              VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                  Text(s.flame.name.uppercased()).tracking(3)
+                  Image(systemName: "chevron.right").font(.caption2)
+                }.font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(
+                  Color.ice)
+                Text(s.streak == 0 ? "Start your streak" : "\(s.streak)-week streak").font(
+                  .system(size: compact ? 28 : 36, weight: .bold, design: .rounded)
+                )
+                .tracking(-1.2).padding(.top, 4)
+              }
+            }
+          }.buttonStyle(.plain)
+          VStack(spacing: 22) {
+            XPBar(stats: s)
+            if s.total == 0 {
+              Text("Log \(s.target) workout days this week to ignite your flame.")
+                .font(.subheadline).foregroundStyle(Color.fog).multilineTextAlignment(.center)
+            } else {
+              Divider()
+            }
+            Button {
+              panel = .goal
+            } label: {
+              VStack(spacing: 14) {
+                HStack {
+                  Text("This week").font(.headline)
+                  if s.complete {
+                    Text("+200 XP").font(.caption.bold()).foregroundStyle(Color.ice)
+                  }
+                  Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.fog)
+                  Spacer()
+                  Text("\(s.count) / \(s.target)").font(
+                    .system(.subheadline, design: .monospaced, weight: .bold)
+                  ).foregroundStyle(Color.ice)
+                }
+                HStack {
+                  ForEach(0..<7) { i in
+                    let done = s.heatmap[11][i] == "logged"
+                    let current = Day.shift(Day.monday(s.today), i) == s.today
+                    VStack(spacing: 7) {
+                      Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.caption2.bold())
+                        .foregroundStyle(current ? Color.ice : Color.fog)
+                      Circle().fill(done ? Color.ice : Color.track)
+                        .overlay {
+                          if done {
+                            Image(systemName: "checkmark").bold().foregroundStyle(Color.night)
+                          }
+                        }
+                        .overlay {
+                          if current { Circle().stroke(Color.ice, lineWidth: 2).padding(-3) }
+                        }
+                        .frame(width: 29, height: 29)
+                    }.frame(maxWidth: .infinity)
+                  }
+                }
+              }
+            }.buttonStyle(.plain)
+            VStack(spacing: 12) {
+              HStack {
+                Text("Last 12 weeks").font(.headline)
+                Spacer()
+                Text(s.total == 1 ? "1 all-time workout" : "\(s.total) all-time workouts").font(
+                  .caption.monospacedDigit()
+                ).foregroundStyle(
+                  Color.fog)
+              }
+              ActivityGrid(stats: s).frame(height: 104)
+            }
+            Button {
+              panel = .collection
+            } label: {
+              HStack {
+                Text("Achievements").font(.headline)
+                Spacer()
+                Awards(stats: s).frame(width: 145)
+                Image(systemName: "chevron.right").font(.caption2)
+              }.frame(minHeight: 44)
+            }.buttonStyle(.plain).accessibilityIdentifier("achievements")
+          }.padding(.horizontal, 24).padding(.top, 22)
+        }.frame(maxWidth: 600)
+      }
+      .clipped()
+      Button {
+        save(.workout(!s.logged), revision: revision)
+      } label: {
+        WorkoutLabel(stats: s)
+      }
+      .buttonStyle(.plain).padding(.horizontal, 22).padding(
+        .vertical, verticalSize == .compact ? 6 : 10
+      )
+      .frame(maxWidth: 600).background(Color.night)
+      .sensoryFeedback(.success, trigger: s.logged)
+    }
+  }
+}
