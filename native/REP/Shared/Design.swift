@@ -47,11 +47,22 @@ struct Landscape: View {
       let h = geo.size.height
       let w = geo.size.width
       ZStack {
-        RadialGradient(
-          colors: [Color.blue.opacity(0.46), .night], center: .init(x: 0.5, y: 0.82),
-          startRadius: 2, endRadius: h * 0.87)
-        PixelArt.image("ridge").interpolation(.none).resizable()
-        let hue: Color = [.orange, .orange, .red, .yellow, .cyan, .purple][flame.rawValue]
+        let stage = flame.rawValue
+        let hue: Color = [.orange, .orange, .red, .yellow, .cyan, .purple][stage]
+        PixelArt.image(stage == 0 ? "ridge" : "ridge\(stage)").interpolation(.none).resizable()
+        // The app supplies a discrete frame. Widgets and Reduce Motion keep frame zero.
+        let count = [0, 10, 18, 24, 12, 18][stage]
+        ForEach(0..<count, id: \.self) { i in
+          let age = (frame + i * 3) % 8
+          let direction = i.isMultiple(of: 2) ? 1 : -1
+          let x = 120 + direction * (32 + (i * 17) % 44 + age / 3)
+          let y = 32 + (i * 23) % 57 - age
+          Rectangle()
+            .fill(i.isMultiple(of: 4) ? Color.white : hue)
+            .frame(width: h / 112, height: h / 112 * (i.isMultiple(of: 3) ? 2 : 1))
+            .opacity([0.0, 0.32, 0.65, 0.95, 0.85, 0.6, 0.35, 0.13][age])
+            .position(x: w * CGFloat(x) / 240, y: h * CGFloat(y) / 112)
+        }
         Circle().fill(
           RadialGradient(
             colors: [hue.opacity(0.32), hue.opacity(0)], center: .center, startRadius: 2,

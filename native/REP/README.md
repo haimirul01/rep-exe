@@ -42,7 +42,7 @@ Run from this directory on a Mac with the indicated simulator installed.
 
 ```sh
 node Tools/fixtures.js
-xcodebuild -project REP.xcodeproj -scheme REP -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.0' -parallel-testing-enabled NO test
+xcodebuild -project REP.xcodeproj -scheme REP -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest' -parallel-testing-enabled NO test
 ```
 
 The fixture generator uses the original JS logic. Regenerate after changes to those rules and review the JSON diff. Run `npm test` at the repository root for the original suite. The dashboard UI test uses an isolated temporary store with the Debug simulator argument `-sampleHistory`. Run `node Tools/art.js` with Node 22 to regenerate the included original sprites, landscape and app icon.
@@ -50,6 +50,8 @@ The fixture generator uses the original JS logic. Regenerate after changes to th
 On a physical phone verify a fresh install, widget-to-app and app-to-widget updates, rapid repeated taps, relaunch, midnight rollover, reduced motion, tinted widget rendering, and Files import. Check the iOS 17 runtime separately before release.
 
 ## Visual review
+
+[Compare all six environments](Screenshots/Environments.png). The native artwork test renders the shared landscape at frame zero and attaches the comparison to the test results. The app moves the particles on the existing flame clock. Reduce Motion and the widget use the still frame.
 
 The [Home Screen widget](Screenshots/Home.png) and [app preview](Screenshots/WidgetPreview.png) use the same layout. The preview uses isolated sample data and a noninteractive label. The actual widget uses the App Group and a live intent. A cached widget snapshot may survive a rebuild. If it looks outdated, first open the installed app and compare the preview. Then remove just the widget and add it back to request a fresh snapshot. Do not delete the app to refresh the widget.
 

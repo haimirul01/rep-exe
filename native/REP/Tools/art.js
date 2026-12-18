@@ -119,7 +119,77 @@ for(let i=0;i<3;i++){
   for(let x=120-w;x<=120+w;x++)dot(x,y,i===2?'639dfb':'294881')
   for(let x=122-w;x<120+w;x+=9)dot(x,y+2,'4277c2')
 }
-save('Shared/ridge.png')
+// Light the same terrain for each stage. Keep the outer sky dark for widget text.
+const terrain = pixels
+const night = '080f21'
+const scenes = [
+  // Sky, horizon, reflected light, strength
+  ['182f58', 'd06836', 'ffac65', .22], // Ember
+  ['392343', 'f45b1b', 'ff993e', .68], // Ignited
+  ['561433', 'ec133c', 'ff4658', .86], // Blaze
+  ['543044', 'ff9925', 'ffe482', .97], // Inferno
+  ['103c89', '00cafa', '6dfffa', .84], // Spiritfire
+  ['411b80', '9851ff', 'efa5ff', .95]  // Eternal
+]
+function mix(a,b,amount) {
+  const t = Math.max(0,Math.min(1,amount))
+  let result = ''
+  for(let i=0;i<6;i+=2) {
+    const v = parseInt(a.slice(i,i+2),16), w = parseInt(b.slice(i,i+2),16)
+    result += Math.round(v+(w-v)*t).toString(16).padStart(2,'0')
+  }
+  return result
+}
+const bell = x => Math.exp(-x*x)
+function environment([sky,horizon,light,power],stage) {
+  begin(240,112)
+  for(let x=0;x<width;x++) {
+    const dx = x-120
+    const falloff = bell(dx/76)
+    const curtain = 37 + 9*Math.sin(x/23) + 4*Math.sin(x/11)
+    for(let y=0;y<height;y++) {
+      const i = y*(width*4+1)+1+x*4
+      const base = terrain.toString('hex',i,i+3)
+      let c = base
+      if(!terrain[i+3]) {
+        c = mix(night,sky,falloff*bell((y-62)/48))
+        let glow = power*falloff*bell((y-79)/31)
+        if(stage===3) {
+          // Faceted shafts spread out behind the golden flame.
+          const angle = Math.atan2(dx,95-y)
+          glow += .15*falloff*bell((y-60)/32)*Math.max(0,Math.cos(17*angle))**4
+        }
+        c = mix(c,horizon,glow)
+        if(stage===4) {
+          const mist = y-64-3*Math.cos(x/17)
+          c = mix(c,light,.16*falloff*(bell(mist/2)+bell((mist+9)/1.5)))
+        }
+        if(stage===5) {
+          // Folded curtains with a narrow luminous edge and a diffuse upper veil.
+          const edge = curtain-y
+          const ripple = .7+.17*Math.sin(x/3)+.13*Math.sin(x*2)
+          const veil = bell((Math.abs(dx)-58)/34)*ripple
+          c = mix(c,'aa71ff',veil*.5*bell((edge-5)/14))
+          c = mix(c,'62f5ee',veil*(.55*bell(edge/2)+.32*bell((edge-4)/6)))
+        }
+      } else if(base==='639dfb' || base==='294881' || base==='4277c2') {
+        c = mix(c,light,power*bell(dx/26)*(base==='639dfb'?1:.54))
+      } else if(base!==night && y>42) {
+        // Pick out the existing lit facets without washing out the forest.
+        const strength = { '21487e':.78,'183665':.42,'193763':.44,'10264c':.25,
+          '122748':.25,'0b1934':.12,'0c1b38':.09,'142446':.24 }[base] || 0
+        c = mix(c,base==='21487e'?light:horizon,strength*power*falloff)
+      }
+      dot(x,y,c)
+    }
+  }
+  if(stage===5) {
+    for(const [x,y] of [[57,35],[74,51],[163,20],[182,43],[197,33]]) star(x,y,'dbbaff')
+  }
+  save('Shared/ridge'+(stage || '')+'.png')
+}
+scenes.forEach(environment)
+
 flame(4,1)
 const src=pixels
 begin(1024,1024)

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import REP
@@ -51,6 +52,40 @@ final class REPTests: XCTestCase {
     XCTAssertThrowsError(try History(days: ["2025-02-29"]).checked())
     XCTAssertThrowsError(try History(targets: ["2025-03-09": 4]).checked())
     XCTAssertThrowsError(try Store(folder: nil).read())
+  }
+
+  @MainActor
+  func testEnvironmentArtwork() throws {
+    let stages = Flame.allCases
+    let backgrounds = try stages.map { flame in
+      let name = flame == .ember ? "ridge" : "ridge\(flame.rawValue)"
+      let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "png"))
+      return try Data(contentsOf: url)
+    }
+    XCTAssertEqual(Set(backgrounds).count, stages.count)
+
+    // Use the same still as WidgetKit, rendered at the app's aspect ratio.
+    let sheet = VStack(spacing: 18) {
+      ForEach(0..<3) { row in
+        HStack(spacing: 20) {
+          ForEach(0..<2) { column in
+            let flame = stages[row * 2 + column]
+            VStack(spacing: 6) {
+              Landscape(flame: flame).frame(width: 410, height: 200)
+              Text(flame.name.uppercased()).tracking(2)
+                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.ice)
+            }
+          }
+        }
+      }
+    }.padding(20).background(Color.night)
+    let renderer = ImageRenderer(content: sheet)
+    renderer.scale = 2
+    let capture = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
+    capture.name = "Environments"
+    capture.lifetime = .keepAlways
+    add(capture)
   }
 
   func testAnimationAndReduceMotion() throws {
