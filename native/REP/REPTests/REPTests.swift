@@ -88,6 +88,39 @@ final class REPTests: XCTestCase {
     add(capture)
   }
 
+  func testWorkoutFeedback() throws {
+    let day = "2026-12-18"
+    func award(_ days: [String], target: Int = 4) throws -> WorkoutFeedback {
+      var history = History(days: days, targets: [Day.monday(day): target])
+      let before = Stats(history, day)
+      try history.apply(.workout(true), today: day)
+      let after = Stats(history, day)
+      XCTAssertNil(WorkoutFeedback(before: after, after: after, revision: 2))
+      XCTAssertNil(WorkoutFeedback(before: after, after: before, revision: 2))
+      let event = try XCTUnwrap(WorkoutFeedback(before: before, after: after, revision: 1))
+      XCTAssertEqual(event.bar(at: 0).value, before.intoLevel)
+      XCTAssertEqual(event.bar(at: 1).value, after.intoLevel)
+      return event
+    }
+    let ordinary = try award([])
+    XCTAssertEqual(ordinary.message, "+100 XP")
+    XCTAssertFalse(ordinary.milestone)
+    let goal = try award([], target: 1)
+    XCTAssertTrue(goal.goal)
+    XCTAssertNil(goal.newLevel)
+    let week = ["2026-12-14", "2026-12-15", "2026-12-16"]
+    let both = try award(week)
+    XCTAssertEqual(both.awarded, 300)
+    XCTAssertTrue(both.goal)
+    XCTAssertEqual(both.newLevel, 2)
+    XCTAssertEqual(both.bar(at: 0.5).value, 500)
+    XCTAssertTrue(both.bar(at: 0.9).advanced)
+    let level = try award(week + ["2026-12-17"], target: 6)
+    XCTAssertFalse(level.goal)
+    XCTAssertEqual(level.newLevel, 2)
+    XCTAssertEqual(level.bar(at: 0.45).value, 500)
+  }
+
   func testAnimationAndReduceMotion() throws {
     for tick in 0..<24 {
       let time = (Double(tick) + 0.5) * FlameCycle.interval

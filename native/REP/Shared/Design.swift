@@ -42,6 +42,7 @@ struct Sprite: View {
 struct Landscape: View {
   let flame: Flame
   var frame = 0
+  var surge: Double = 0
   var body: some View {
     GeometryReader { geo in
       let h = geo.size.height
@@ -69,7 +70,20 @@ struct Landscape: View {
             endRadius: h * 0.42)
         )
         .frame(width: h * 0.9, height: h * 0.9)
+        if surge > 0 {
+          ForEach(0..<14) { i in
+            let age = (frame + i * 5) % 8
+            let dx = (i.isMultiple(of: 2) ? -1 : 1) * (18 + (i * 13) % 33 + age)
+            let dy = 91 - (i * 11) % 38 - age * 6
+            Rectangle().fill(i.isMultiple(of: 3) ? Color.white : hue)
+              .frame(width: h / 90, height: h / 55)
+              .opacity(surge * (1 - Double(age) / 9))
+              .position(x: w / 2 + h * CGFloat(dx) / 112, y: h * CGFloat(dy) / 112)
+          }
+        }
         Sprite(flame: flame, frame: frame).frame(width: h * 0.8, height: h * 0.8)
+          .scaleEffect(1 + (surge * 5).rounded() * 0.024, anchor: .bottom)
+          .brightness(surge * 0.18)
           .offset(y: -h * 0.055)
       }.frame(width: w, height: h)
     }.accessibilityHidden(true)
@@ -78,21 +92,28 @@ struct Landscape: View {
 
 struct XPBar: View {
   let stats: Stats
+  var progress: Int? = nil
+  var interactive = false
+  @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
     VStack(spacing: 8) {
       HStack(spacing: 7) {
         Text("LV \(stats.level)").foregroundStyle(Color.ice)
         Text(stats.rank).fontDesign(.default)
         Spacer()
-        Text("\(stats.intoLevel) / 500 XP").foregroundStyle(Color.fog)
+        Text("\(progress ?? stats.intoLevel) / 500 XP").foregroundStyle(Color.fog)
       }.font(.system(size: 13, weight: .bold, design: .monospaced)).lineLimit(1).minimumScaleFactor(
         0.7)
       HStack(spacing: 3) {
         ForEach(0..<20) { i in
-          RoundedRectangle(cornerRadius: 1).fill(i * 25 < stats.intoLevel ? Color.ice : Color.track)
+          RoundedRectangle(cornerRadius: 1).fill(
+            i * 25 < (progress ?? stats.intoLevel) ? Color.ice : Color.track)
         }
       }.frame(height: 6)
-    }.accessibilityElement(children: .combine)
+    }
+    .contentTransition(interactive && !reduced ? .numericText() : .identity)
+    .animation(interactive && !reduced ? .easeOut(duration: 0.35) : nil, value: stats.xp)
+    .accessibilityElement(children: .combine)
   }
 }
 

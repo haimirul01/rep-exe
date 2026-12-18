@@ -13,6 +13,7 @@ struct ContentView: View {
   @Environment(\.verticalSizeClass) private var verticalSize
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var feedback: WorkoutFeedback?
   @State private var history: History?
   @State private var today = Day.key()
   @State private var issue: String?
@@ -68,7 +69,19 @@ struct ContentView: View {
     }
     .preferredColorScheme(.dark).tint(.ice)
     .onAppear(perform: refresh)
-    .onChange(of: phase) { if phase == .active { refresh() } }
+    .onChange(of: phase) {
+      feedback = nil
+      if phase == .active { refresh() }
+    }
+    .task(id: feedback?.id) {
+      guard let current = feedback else { return }
+      do { try await Task.sleep(for: .seconds(current.duration)) } catch { return }
+      if feedback?.id == current.id { feedback = nil }
+    }
+    .sensoryFeedback(trigger: feedback?.id) { _, id in
+      guard let id, let feedback, feedback.id == id else { return nil }
+      return feedback.milestone ? .success : .impact(weight: .light, intensity: 0.7)
+    }
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
     ) { _ in
@@ -104,6 +117,7 @@ struct ContentView: View {
   }
 
   func refresh() {
+    feedback = nil
     do {
       today = Day.key()
       history = try store.read()
@@ -112,7 +126,15 @@ struct ContentView: View {
 
   func save(_ edit: History.Edit, revision: Int) {
     do {
-      history = try store.commit(edit, day: today, revision: revision)
+      guard let previous = history, previous.revision == revision else { return }
+      let saved = try store.commit(edit, day: today, revision: revision)
+      guard saved.revision != revision else { return }
+      history = saved
+      feedback = nil
+      if case .workout(true) = edit {
+        feedback = WorkoutFeedback(
+          before: Stats(previous, today), after: Stats(saved, today), revision: saved.revision)
+      }
       WidgetCenter.shared.reloadTimelines(ofKind: "REPFlame")
     } catch {
       refresh()
@@ -151,12 +173,13 @@ struct ContentView: View {
                 } else {
                   TimelineView(
                     .animation(
-                      minimumInterval: FlameCycle.interval,
+                      minimumInterval: feedback == nil ? FlameCycle.interval : 0.065,
                       paused: phase != .active || panel != nil)
                   ) { time in
+                    let surge = feedback?.surge(at: time.date) ?? 0
                     let index = FlameCycle.frame(
                       at: time.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
-                    Landscape(flame: s.flame, frame: index)
+                    Landscape(flame: s.flame, frame: index, surge: surge)
                   }
                 }
               }.aspectRatio(2.05, contentMode: .fit)
@@ -175,7 +198,14 @@ struct ContentView: View {
             }
           }.buttonStyle(.plain)
           VStack(spacing: 22) {
-            XPBar(stats: s)
+            if let feedback, !reduceMotion {
+              TimelineView(.animation(minimumInterval: 1.0 / 25)) { tick in
+                let bar = feedback.bar(at: tick.date.timeIntervalSince(feedback.start))
+                XPBar(stats: bar.advanced ? s : feedback.before, progress: bar.value)
+              }
+            } else {
+              XPBar(stats: s)
+            }
             if s.total == 0 {
               Text("Log \(s.target) workout days this week to ignite your flame.")
                 .font(.subheadline).foregroundStyle(Color.fog).multilineTextAlignment(.center)
@@ -244,6 +274,11 @@ struct ContentView: View {
         }.frame(maxWidth: 600)
       }
       .clipped()
+      .overlay(alignment: .bottom) {
+        if let feedback {
+          AwardIndicator(feedback: feedback).id(feedback.id).padding(.bottom, 4)
+        }
+      }
       Button {
         save(.workout(!s.logged), revision: revision)
       } label: {
@@ -253,7 +288,7 @@ struct ContentView: View {
         .vertical, verticalSize == .compact ? 6 : 10
       )
       .frame(maxWidth: 600).background(Color.night)
-      .sensoryFeedback(.success, trigger: s.logged)
+
     }
   }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 import WidgetKit
 
 struct LargeFace: View {
+  @Environment(\.accessibilityReduceMotion) private var reduced
   let stats: Stats
   // App previews never construct a live intent, including in sample mode.
   let revision: Int?
@@ -37,7 +38,7 @@ struct LargeFace: View {
           }.padding(.horizontal, side).padding(.top, 14).padding(.bottom, hero * 0.22)
         }.frame(height: hero)
         VStack(spacing: 0) {
-          XPBar(stats: stats)
+          XPBar(stats: stats, interactive: revision != nil)
           let gap = min(20, max(10, geo.size.height * 0.05))
           HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
@@ -61,6 +62,9 @@ struct LargeFace: View {
           }
         }.padding(.horizontal, side).padding(.bottom, 14)
       }
-    }.foregroundStyle(.white).background(Color.night).dynamicTypeSize(...DynamicTypeSize.large)
+    }
+    .contentTransition(reduced ? .identity : .numericText())
+    .animation(reduced || revision == nil ? nil : .easeOut(duration: 0.35), value: stats.total)
+    .foregroundStyle(.white).background(Color.night).dynamicTypeSize(...DynamicTypeSize.large)
   }
 }
