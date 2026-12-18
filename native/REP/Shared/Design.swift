@@ -1,0 +1,145 @@
+import SwiftUI
+import UIKit
+
+private enum PixelArt {
+  static let cache = NSCache<NSString, UIImage>()
+  static func image(_ name: String) -> Image {
+    if let cached = cache.object(forKey: name as NSString) { return Image(uiImage: cached) }
+    guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+      let bitmap = UIImage(contentsOfFile: url.path)
+    else { return Image(systemName: "flame.fill") }
+    cache.setObject(bitmap, forKey: name as NSString)
+    return Image(uiImage: bitmap)
+  }
+}
+
+extension Color {
+  static let night = Color(red: 8 / 255, green: 15 / 255, blue: 33 / 255)
+  static let ice = Color(red: 0.42, green: 0.73, blue: 1)
+  static let fog = Color(red: 0.61, green: 0.69, blue: 0.82)
+  static let track = Color(red: 0.12, green: 0.19, blue: 0.32)
+}
+
+struct Wordmark: View {
+  var body: some View {
+    HStack(spacing: 0) {
+      Text("REP")
+      Text(".EXE").foregroundStyle(Color.ice)
+    }.font(.system(size: 18, weight: .black, design: .monospaced)).italic().tracking(-0.6)
+      .accessibilityElement(children: .combine)
+  }
+}
+
+struct Sprite: View {
+  let flame: Flame
+  var frame = 0
+  var body: some View {
+    PixelArt.image("fire\(flame.rawValue)_\(frame)").interpolation(.none).resizable().scaledToFit()
+      .accessibilityLabel(flame.name)
+  }
+}
+
+struct Landscape: View {
+  let flame: Flame
+  var frame = 0
+  var body: some View {
+    GeometryReader { geo in
+      let h = geo.size.height
+      let w = geo.size.width
+      ZStack {
+        RadialGradient(
+          colors: [Color.blue.opacity(0.46), .night], center: .init(x: 0.5, y: 0.82),
+          startRadius: 2, endRadius: h * 0.87)
+        PixelArt.image("ridge").interpolation(.none).resizable()
+        let hue: Color = [.orange, .orange, .red, .yellow, .cyan, .purple][flame.rawValue]
+        Circle().fill(
+          RadialGradient(
+            colors: [hue.opacity(0.32), hue.opacity(0)], center: .center, startRadius: 2,
+            endRadius: h * 0.42)
+        )
+        .frame(width: h * 0.9, height: h * 0.9)
+        Sprite(flame: flame, frame: frame).frame(width: h * 0.8, height: h * 0.8)
+          .offset(y: -h * 0.055)
+      }.frame(width: w, height: h)
+    }.accessibilityHidden(true)
+  }
+}
+
+struct XPBar: View {
+  let stats: Stats
+  var body: some View {
+    VStack(spacing: 8) {
+      HStack(spacing: 7) {
+        Text("LV \(stats.level)").foregroundStyle(Color.ice)
+        Text(stats.rank).fontDesign(.default)
+        Spacer()
+        Text("\(stats.intoLevel) / 500 XP").foregroundStyle(Color.fog)
+      }.font(.system(size: 13, weight: .bold, design: .monospaced)).lineLimit(1).minimumScaleFactor(
+        0.7)
+      HStack(spacing: 3) {
+        ForEach(0..<20) { i in
+          RoundedRectangle(cornerRadius: 1).fill(i * 25 < stats.intoLevel ? Color.ice : Color.track)
+        }
+      }.frame(height: 6)
+    }.accessibilityElement(children: .combine)
+  }
+}
+
+struct ActivityGrid: View {
+  let stats: Stats
+  var compact = false
+  var body: some View {
+    HStack(spacing: compact ? 3 : 5) {
+      ForEach(0..<12) { x in
+        VStack(spacing: compact ? 3 : 4) {
+          ForEach(0..<7) { y in
+            let cell = stats.heatmap[x][y]
+            let shape = RoundedRectangle(cornerRadius: compact ? 1.5 : 3)
+            shape.fill(
+              cell == "logged" ? Color.ice : Color.track.opacity(cell == "future" ? 0.36 : 1)
+            )
+            .overlay { if cell == "today" { shape.strokeBorder(Color.ice, lineWidth: 1.3) } }
+          }
+        }
+      }
+    }.accessibilityElement(children: .ignore)
+      .accessibilityLabel("Workouts by week, oldest first")
+      .accessibilityValue(
+        stats.heatmap.map { String($0.filter { $0 == "logged" }.count) }.joined(separator: ", "))
+  }
+}
+
+struct Awards: View {
+  let stats: Stats
+  static let icons = [
+    "bolt.fill", "scope", "flame.fill", "diamond.fill", "shield.lefthalf.filled", "trophy.fill",
+  ]
+  var body: some View {
+    HStack(spacing: 6) {
+      ForEach(0..<6) { i in
+        Image(systemName: Self.icons[i]).resizable().scaledToFit()
+          .foregroundStyle(stats.badges[i] ? Color.ice : Color.fog.opacity(0.48))
+          .accessibilityLabel(Stats.names[i] + (stats.badges[i] ? " unlocked" : " locked"))
+      }
+    }.frame(height: 16)
+  }
+}
+
+struct WorkoutLabel: View {
+  let stats: Stats
+  var compact = false
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: stats.logged ? "arrow.uturn.backward" : "plus")
+      Text(stats.logged ? "Undo workout" : "Log workout")
+      Spacer()
+      Text(stats.logged ? "Logged today" : stats.count + 1 == stats.target ? "+300 XP" : "+100 XP")
+        .font(.system(size: 12, weight: .bold, design: .monospaced))
+    }.font(.system(size: compact ? 15 : 18, weight: .bold))
+      .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: compact ? 42 : 56)
+      .foregroundStyle(stats.logged ? Color.ice : Color.white)
+      .background(
+        stats.logged ? Color.track : Color(red: 0.13, green: 0.37, blue: 0.9),
+        in: RoundedRectangle(cornerRadius: compact ? 14 : 18))
+  }
+}

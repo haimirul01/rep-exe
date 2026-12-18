@@ -1,0 +1,58 @@
+# REP.EXE for iOS
+
+Open [REP.xcodeproj](REP.xcodeproj) with Xcode 26.0.1, select **REP**, and run on an iPhone simulator. Both the app and embedded FlameWidget extension target iOS 17 and later. The original Scriptable app remains at the repository root. The native project is tracked directly by the parent repository.
+
+## Playing
+
+Log one workout per local day. Use the same button to undo today's workout. Tap **This week** to set a goal from one to seven days. Four is the default. Changing a completed goal schedules the new target for next Monday. Tap the flame to view the six evolutions, achievement requirements, lifetime XP and best streak.
+
+The chart runs from Monday through Sunday, with the current week on the right. A bright square is a workout, the outline marks today and the dimmest cells are future days. Each workout gives 100 XP. Reaching the goal gives 200 extra XP once that week. Levels start at 1 and advance every 500 XP. A partially completed week keeps last week's streak alive. Missed weeks end the current streak without taking away XP or achievements. Undo recalculates earned rewards.
+
+Add the large REP.EXE widget using the Home Screen widget gallery. The button logs or undoes directly through a parameterized App Intent. Other taps launch the app. WidgetKit controls redraws. The extension uses a static cel and requests a timeline at local midnight and following edits. The app animates eight discrete frames per stage while active, with a still frame under Reduce Motion.
+
+## Bring your Scriptable history
+
+1. Before changing goals or logging in the native app, run [Tools/Export.js](Tools/Export.js) as a separate script in Scriptable. Save the exported JSON in Files.
+2. Open the native app and select **… → Import Scriptable JSON**. Review the workout and target counts and confirm. There is no ongoing sync.
+3. The import checks schema version 1, unique dates and Monday goal keys. It refuses to replace existing workout or goal history. Compare totals with Scriptable before retiring the original.
+
+## Install on a physical iPhone
+
+Use iOS 17 or newer for interactive WidgetKit buttons and a version of Xcode that supports the installed iOS version. The project targets iOS 17.0 for both products and was built with Xcode 26.0.1 and the iOS 26 SDK. Keep this checkout's app and widget on the same development team.
+
+1. On the Mac, open Xcode → Settings → Accounts and add your Apple Account. Connect the unlocked iPhone by cable, accept the trust prompts on both devices and wait for it to finish pairing in Window → Devices and Simulators.
+2. On the iPhone, enable Settings → Privacy & Security → Developer Mode after pairing. Restart when prompted and confirm Developer Mode. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
+3. Open `native/REP/REP.xcodeproj`. Select the blue project in the navigator. Under **Targets**, select **REP**, then **Signing & Capabilities**. Enable automatic signing, choose your team and confirm the bundle identifier `com.haimirulhakim.REP`. Repeat for **FlameWidget** with `com.haimirulhakim.REP.FlameWidget`.
+4. Check **App Groups** on each target. Both must select `group.com.haimirulhakim.REP`. Add the capability with **+ Capability** if missing. Both targets reference the same `REP.entitlements`. If using another team that cannot register these identifiers, choose unique identifiers, keep the extension ID prefixed by the app ID plus a dot and match the new group in both `REP.entitlements` and `Shared/Store.swift`. A different group uses a different data container.
+5. Confirm Xcode shows no signing errors for either product. Check each provisioning profile’s details for the shared group. If one lacks it, fix the team or registration before installing. Removing the entitlement would break synchronization. See [Apple’s App Group guide](https://developer.apple.com/documentation/xcode/configuring-app-groups).
+6. Select the **REP** scheme and your paired iPhone as the run destination. Press **⌘R**. The app installs its widget extension automatically. If iOS reports an untrusted developer, trust your own developer identity in Settings → General → VPN & Device Management. Launch REP.EXE once. Import history now if desired, before logging or changing goals.
+7. Long-press the Home Screen, select Edit → Add Widget (or **+** on older iOS), find **REP.EXE**, add the large widget and tap Done. Verify today's count and XP against the app. On an unlogged day, log from the widget, check the app, then undo the test entry. Check the reverse direction and reopen the app. Allow time for WidgetKit to redraw.
+
+### Account limits
+
+[Apple’s membership comparison](https://developer.apple.com/support/compare-memberships/) lists Personal Team limits of ten App IDs, three devices and three installed apps per device, with seven-day provisioning. Rebuild and reinstall when the profile expires. The app and extension need distinct IDs. Personal Team availability varies by capability. If Xcode refuses the shared group, use a team authorized for App Groups. App Store and TestFlight distribution require Apple Developer Program membership. A simulator build alone cannot confirm device provisioning.
+
+### Shared storage
+
+Shared/Store.swift holds a lock through the read, validation and atomic file replacement. A stale revision or local date cannot overwrite newer data. Missing shared storage surfaces an error. The app and extension have no independent fallback or server backup. Test data is compiled only into Debug simulator builds and uses a temporary store. The in-app widget preview has no live App Intent.
+
+## Verification
+
+Run from this directory on a Mac with the indicated simulator installed.
+
+```sh
+node Tools/fixtures.js
+xcodebuild -project REP.xcodeproj -scheme REP -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.0' -parallel-testing-enabled NO test
+```
+
+The fixture generator uses the original JS logic. Regenerate after changes to those rules and review the JSON diff. Run `npm test` at the repository root for the original suite. The dashboard UI test uses an isolated temporary store with the Debug simulator argument `-sampleHistory`. Run `node Tools/art.js` with Node 22 to regenerate the included original sprites, landscape and app icon.
+
+On a physical phone verify a fresh install, widget-to-app and app-to-widget updates, rapid repeated taps, relaunch, midnight rollover, reduced motion, tinted widget rendering, and Files import. Check the iOS 17 runtime separately before release.
+
+## Visual review
+
+The [Home Screen widget](Screenshots/Home.png) and [app preview](Screenshots/WidgetPreview.png) use the same layout. The preview uses isolated sample data and a noninteractive label. The actual widget uses the App Group and a live intent. A cached widget snapshot may survive a rebuild. If it looks outdated, first open the installed app and compare the preview. Then remove just the widget and add it back to request a fresh snapshot. Do not delete the app to refresh the widget.
+
+The [portrait dashboard](Screenshots/Dashboard.png), [landscape dashboard](Screenshots/Landscape.png), [bottom of the landscape scroll view](Screenshots/LandscapeEnd.png) and [flame gallery](Screenshots/Collection.png) show the sample history. The workout action sits outside the scroll view. In landscape the lower rows scroll into view above the button.
+
+On the iPhone SE simulator, compare the [logged widget](Screenshots/HomeSELogged.png), [reopened app](Screenshots/RelaunchedSE.png) and [widget after undo](Screenshots/HomeSEUndone.png). To repeat that check, use a dedicated simulator with an empty App Group and run without `-sampleHistory`. Log on the Home Screen, relaunch the app, undo on the Home Screen and check the app again. Then log in the app and check the widget. Restart the simulator and confirm the count and XP survive. In Settings → Accessibility → Motion, enable Reduce Motion and verify the flame stays still, then restore the previous setting.

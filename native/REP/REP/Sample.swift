@@ -1,0 +1,27 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+
+// A private temporary directory keeps UI tests away from the real app group.
+enum Sample {
+  static let store: Store = {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let store = Store(folder: folder)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      let today = Day.key()
+      let week = Day.monday(today)
+      var history = History()
+      for i in 1...12 {
+        for offset in [0, 2, 4, 6] {
+          history.days.append(Day.shift(week, -7 * i + (offset + i) % 7))
+        }
+      }
+      for offset in [0, 2] where Day.shift(week, offset) < today {
+        history.days.append(Day.shift(week, offset))
+      }
+      try store.commit(.restore(history), day: today, revision: 0)
+    } catch { assertionFailure(error.localizedDescription) }
+    return store
+  }()
+}
+#endif

@@ -1,0 +1,111 @@
+import XCTest
+
+@testable import REP
+
+final class REPTests: XCTestCase {
+  struct Fixture: Decodable {
+    let before, after: History
+    let day, rank: String
+    let action: String?
+    let value: Int?
+    let xp, level, intoLevel, total, streak, best, count, target, nextTarget: Int
+    let complete, logged: Bool
+    let badges: [Bool]
+    let heatmap: [[String]]
+  }
+
+  func testJavaScriptParity() throws {
+    let url = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "parity", withExtension: "json"))
+    let fixtures = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: url))
+    XCTAssertEqual(fixtures.count, 37)
+    for f in fixtures {
+      var state = try f.before.checked()
+      if let action = f.action {
+        try state.apply(
+          action == "target" ? .goal(f.value!) : .workout(action == "log"), today: f.day)
+      }
+      XCTAssertEqual(state, f.after, f.day)
+      let s = Stats(state, f.day)
+      XCTAssertEqual(
+        [s.xp, s.level, s.intoLevel, s.total, s.streak, s.best, s.count, s.target, s.nextTarget],
+        [f.xp, f.level, f.intoLevel, f.total, f.streak, f.best, f.count, f.target, f.nextTarget],
+        f.day)
+      XCTAssertEqual(s.rank, f.rank)
+      XCTAssertEqual(s.logged, f.logged)
+      XCTAssertEqual(s.complete, f.complete)
+      XCTAssertEqual(s.badges, f.badges)
+      XCTAssertEqual(s.heatmap, f.heatmap)
+    }
+  }
+
+  func testCalendarAndStages() throws {
+    let instant = try XCTUnwrap(ISO8601DateFormatter().date(from: "2025-03-10T05:00:00Z"))
+    XCTAssertEqual(
+      Day.key(instant, zone: TimeZone(identifier: "America/Los_Angeles")!), "2025-03-09")
+    XCTAssertEqual(Day.key(instant, zone: TimeZone(identifier: "Asia/Singapore")!), "2025-03-10")
+    XCTAssertEqual(Day.monday("2025-03-09"), "2025-03-03")
+    XCTAssertEqual(
+      [0, 1, 3, 4, 7, 8, 11, 12, 23, 24].map { Flame.at($0).rawValue },
+      [0, 1, 1, 2, 2, 3, 3, 4, 4, 5])
+    XCTAssertThrowsError(try History(days: ["2025-02-29"]).checked())
+    XCTAssertThrowsError(try History(targets: ["2025-03-09": 4]).checked())
+    XCTAssertThrowsError(try Store(folder: nil).read())
+  }
+
+  func testAnimationAndReduceMotion() throws {
+    for tick in 0..<24 {
+      let time = (Double(tick) + 0.5) * FlameCycle.interval
+      XCTAssertEqual(FlameCycle.frame(at: time, reduceMotion: false), tick % 8)
+      XCTAssertEqual(FlameCycle.frame(at: time, reduceMotion: true), 0)
+    }
+    for stage in Flame.allCases {
+      let images = try (0..<8).map { index in
+        let url = try XCTUnwrap(
+          Bundle.main.url(forResource: "fire\(stage.rawValue)_\(index)", withExtension: "png"))
+        return try Data(contentsOf: url)
+      }
+      XCTAssertEqual(Set(images).count, 8)
+    }
+  }
+
+  #if DEBUG && targetEnvironment(simulator)
+    func testSampleIsolation() throws {
+      let original = try Store().read()
+      let sample = Sample.store
+      XCTAssertNotEqual(sample.folder, Store().folder)
+      let history = try sample.read()
+      XCTAssertEqual(Stats(history).streak, 12)
+      let edited = try sample.commit(.workout(true), day: Day.key(), revision: history.revision)
+      try sample.commit(.workout(false), day: Day.key(), revision: edited.revision)
+      XCTAssertEqual(try Store().read(), original)
+    }
+  #endif
+
+  func testAppGroup() throws {
+    XCTAssertNotNil(Store().folder)
+    _ = try Store().read().checked()
+  }
+
+  func testCompetingWritesAndImport() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let day = Day.key()
+    let store = Store(folder: folder)
+    DispatchQueue.concurrentPerform(iterations: 16) { _ in
+      _ = try? Store(folder: folder).commit(.workout(true), day: day, revision: 0)
+    }
+    let state = try store.read()
+    XCTAssertEqual(state.days, [day])
+    XCTAssertEqual(state.revision, 1)
+    XCTAssertThrowsError(try store.commit(.workout(false), day: day, revision: 0))
+    XCTAssertThrowsError(try store.commit(.restore(History()), day: day, revision: 1))
+    XCTAssertThrowsError(try store.commit(.workout(false), day: Day.shift(day, -1), revision: 1))
+    try store.commit(.workout(false), day: day, revision: 1)
+    try store.commit(.restore(state), day: day, revision: 2)
+    XCTAssertEqual(try store.read().days, [day])
+    try Data("broken".utf8).write(to: folder.appendingPathComponent("history.json"))
+    XCTAssertThrowsError(try store.read())
+  }
+}
