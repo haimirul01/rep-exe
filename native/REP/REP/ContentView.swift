@@ -14,6 +14,7 @@ struct ContentView: View {
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var feedback: WorkoutFeedback?
+  @State private var evolution: Flame?
   @State private var history: History?
   @State private var today = Day.key()
   @State private var issue: String?
@@ -67,11 +68,26 @@ struct ContentView: View {
         Button("Retry shared storage", action: refresh)
       }
     }
+    .fullScreenCover(item: $evolution) { stage in
+      EvolutionScene(stage: stage)
+    }
     .preferredColorScheme(.dark).tint(.ice)
     .onAppear(perform: refresh)
     .onChange(of: phase) {
       feedback = nil
+      if phase == .background { evolution = nil }
       if phase == .active { refresh() }
+    }
+    .task(id: readyRevision) {
+      guard let revision = readyRevision else { return }
+      do {
+        if let stage = try store.claimEvolution(revision: revision, day: today) {
+          evolution = stage
+        }
+        history = try store.read()
+      } catch TrackerError.stale {
+        refresh()
+      } catch { issue = error.localizedDescription }
     }
     .task(id: feedback?.id) {
       guard let current = feedback else { return }
@@ -86,6 +102,7 @@ struct ContentView: View {
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
     ) { _ in
       panel = nil
+      evolution = nil
       refresh()
       WidgetCenter.shared.reloadAllTimelines()
     }
@@ -116,11 +133,23 @@ struct ContentView: View {
     }
   }
 
+  // Wait for the existing XP announcement or a sheet to finish. An undo in
+  // that interval cancels the pending milestone in the shared store.
+  private var readyRevision: Int? {
+    guard phase == .active, feedback == nil, panel == nil, evolution == nil,
+      let history, history.evolution?.pending != nil
+    else { return nil }
+    return history.revision
+  }
+
   func refresh() {
     feedback = nil
     do {
       today = Day.key()
       history = try store.read()
+      if let evolution, let history, Stats(history, today).streak < evolution.threshold {
+        self.evolution = nil
+      }
     } catch { issue = error.localizedDescription }
   }
 
@@ -163,30 +192,33 @@ struct ContentView: View {
           Button {
             panel = .collection
           } label: {
+            // Keep the outgoing artwork through XP feedback and the cover transition.
+            let pending = evolution ?? history?.evolution?.eligible(s)
+            let displayed = pending?.predecessor ?? s.flame
             let compact = verticalSize == .compact
             let layout =
               compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
               Group {
                 if reduceMotion {
-                  Landscape(flame: s.flame)
+                  Landscape(flame: displayed)
                 } else {
                   TimelineView(
                     .animation(
                       minimumInterval: feedback == nil ? FlameCycle.interval : 0.065,
-                      paused: phase != .active || panel != nil)
+                      paused: phase != .active || panel != nil || evolution != nil)
                   ) { time in
                     let surge = feedback?.surge(at: time.date) ?? 0
                     let index = FlameCycle.frame(
                       at: time.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
-                    Landscape(flame: s.flame, frame: index, surge: surge)
+                    Landscape(flame: displayed, frame: index, surge: surge)
                   }
                 }
               }.aspectRatio(2.05, contentMode: .fit)
                 .frame(maxWidth: compact ? 260 : .infinity)
               VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                  Text(s.flame.name.uppercased()).tracking(3)
+                  Text(displayed.name.uppercased()).tracking(3)
                   Image(systemName: "chevron.right").font(.caption2)
                 }.font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(
                   Color.ice)

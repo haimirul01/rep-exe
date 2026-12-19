@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-private enum PixelArt {
+enum PixelArt {
   static let cache = NSCache<NSString, UIImage>()
   static func image(_ name: String) -> Image {
     if let cached = cache.object(forKey: name as NSString) { return Image(uiImage: cached) }

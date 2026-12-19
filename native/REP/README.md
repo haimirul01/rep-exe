@@ -10,6 +10,14 @@ The chart runs from Monday through Sunday, with the current week on the right. A
 
 Add the large REP.EXE widget using the Home Screen widget gallery. The button logs or undoes directly through a parameterized App Intent. Other taps launch the app. WidgetKit controls redraws. The extension uses a static cel and requests a timeline at local midnight and following edits. The app animates eight discrete frames per stage while active, with a still frame under Reduce Motion.
 
+## Evolution reveals
+
+A first-time streak milestone plays a short full-screen reveal after the XP feedback. Widget unlocks wait for the next active app session. If several stages were earned while the app was closed, only the latest eligible one plays automatically. A broken streak or an undo can invalidate a pending reveal. Skip dismisses the sequence. Reduce Motion and VoiceOver use a still reveal with a Done button.
+
+Tap the flame and choose a stage with a play icon to replay it. Replay eligibility follows your best streak, including existing and imported history. Ember is the starting stage. Replays never change attendance, XP or the current flame. The optional evolution record in the shared history tracks automatic presentations separately from workout revisions.
+
+To preview the 12-week unlock in a Debug simulator build, launch with **both** `-sampleHistory` and `-evolutionDemo`, then log one workout. The isolated sample resets on launch.
+
 ## Bring your Scriptable history
 
 1. Before changing goals or logging in the native app, run [Tools/Export.js](Tools/Export.js) as a separate script in Scriptable. Save the exported JSON in Files.

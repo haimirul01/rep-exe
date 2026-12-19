@@ -59,6 +59,7 @@ struct History: Codable, Equatable {
   var revision = 0
   var days: [String] = []
   var targets: [String: Int] = [:]
+  var evolution: EvolutionState?
 
   func checked() throws -> Self {
     guard version == 1, (0...9_007_199_254_740_991).contains(revision),

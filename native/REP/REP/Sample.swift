@@ -11,12 +11,17 @@ enum Sample {
       let today = Day.key()
       let week = Day.monday(today)
       var history = History()
-      for i in 1...12 {
+      let evolving = ProcessInfo.processInfo.arguments.contains("-evolutionDemo")
+      for i in 1...(evolving ? 11 : 12) {
         for offset in [0, 2, 4, 6] {
           history.days.append(Day.shift(week, -7 * i + (offset + i) % 7))
         }
       }
-      for offset in [0, 2] where Day.shift(week, offset) < today {
+      if evolving {
+        history.targets[week] = 1
+        history.days.append(Day.shift(week, -5))
+      }
+      for offset in [0, 2] where !evolving && Day.shift(week, offset) < today {
         history.days.append(Day.shift(week, offset))
       }
       try store.commit(.restore(history), day: today, revision: 0)
