@@ -34,8 +34,22 @@ struct EvolutionState: Codable, Equatable {
 extension History {
   mutating func trackMilestones(from previous: History, edit: Edit, day: String) {
     if case .restore = edit {
-      achievements = nil
-      evolution = nil
+      // Keep imported acknowledgements and unlock dates. Everything already earned
+      // stays silent. Files without these records infer them on the next edit.
+      let stats = Stats(self, day)
+      if var record = achievements {
+        record.pending = []
+        for item in Achievement.allCases where item.earned(stats) && !record.seen.contains(item) {
+          record.seen.append(item)
+        }
+        achievements = record
+      }
+      if var state = evolution {
+        let peak = Flame.at(stats.best).rawValue
+        state.presented = min(max(state.presented, peak), Flame.eternal.rawValue)
+        state.clear()
+        evolution = state
+      }
       return
     }
     let before = Stats(previous, day)

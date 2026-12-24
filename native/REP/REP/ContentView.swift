@@ -70,7 +70,11 @@ struct ContentView: View {
                 HStack {
                   Text("Large widget").font(.headline)
                   Spacer()
-                  Button("Done") { panel = nil }
+                  Button {
+                    panel = nil
+                  } label: {
+                    Text("Done").touchTarget()
+                  }
                 }
                 LargeFace(stats: stats, revision: nil)
                   .aspectRatio(0.96, contentMode: .fit).clipShape(
@@ -142,22 +146,31 @@ struct ContentView: View {
       } catch { issue = error.localizedDescription }
     }
     .alert(
-      "Import Scriptable history?",
+      "Import history?",
       isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } }),
       presenting: candidate
     ) { data in
       Button("Import") { save(.restore(data), revision: history?.revision ?? -1) }
       Button("Cancel", role: .cancel) {}
     } message: { data in
-      Text(
-        "\(data.days.count) workouts and \(data.targets.count) goal changes. This is a one-time copy."
-      )
+      Text(importSummary(data))
     }
     .alert("REP.EXE", isPresented: Binding(get: { issue != nil }, set: { _ in issue = nil })) {
       Button("OK") {}
     } message: {
       Text(issue ?? "")
     }
+  }
+
+  // Kept out of body, where the concatenation is too slow to type-check.
+  private func importSummary(_ data: History) -> String {
+    var parts = ["\(data.days.count) workouts and \(data.targets.count) goal changes."]
+    if !data.training.routines.isEmpty {
+      parts.append("Saved routines: \(data.training.routines.count).")
+    }
+    if data.training.active != nil { parts.append("Includes an unfinished workout.") }
+    parts.append("This is a one-time copy.")
+    return parts.joined(separator: " ")
   }
 
   // Wait for the existing XP announcement or a sheet to finish. An undo in

@@ -1,4 +1,4 @@
-# Workout journal and routines · V2.2d
+# Workout journal and routines · V2.2.0
 
 ## One shared history
 
@@ -11,6 +11,8 @@ Version 1 stores an array of calendar keys in days. Both native targets decode e
 Only sessions are persisted as attendance. History.days projects their dates for the existing progression engine. The decoder rejects mixed formats, unknown versions, duplicate identities, duplicate dates and invalid calendar keys. Existing dates remain fixed during travel. Future additions and imports are blocked using local today, without making a saved file unreadable after a timezone change. A scheduled goal may still start next Monday.
 
 The Scriptable export tool continues to produce version 1. Import accepts that shape into an empty native history, preserving the workouts and goals, using a local revision and suppressing past celebrations. The native version 4 file is not a downgrade format for older apps or Scriptable. Keep an original export before testing a downgrade. There is no new export interface.
+
+A complete version 4 file uses the same import. Sessions with their runs, routines, the active run, unit preference, goals, acknowledged milestones and unlock dates are kept. Pending celebrations are cleared, and anything already earned counts as acknowledged. Decoding validates the whole file before the confirmation appears. A rejected file, or an import into a history that already has records, leaves the saved file unchanged.
 
 ## Corrections
 

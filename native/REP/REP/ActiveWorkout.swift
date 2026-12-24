@@ -10,6 +10,7 @@ struct ActiveWorkout: View {
   let library: () -> Void
   let finish: () -> Void
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.verticalSizeClass) private var verticalSize
   @FocusState private var field: SetField?
   @State private var expanded: Set<UUID> = []
   @State private var addition = ""
@@ -20,11 +21,20 @@ struct ActiveWorkout: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack {
-        Button(action: library) { Label("Routines", systemImage: "chevron.left") }
-        Spacer()
-        Button("Minimize") { dismiss() }
-      }.frame(minHeight: 48).padding(.horizontal, 22).padding(.top, 15)
+      // In landscape the keyboard needs this height to keep the edited set visible.
+      if verticalSize != .compact || field == nil {
+        HStack {
+          Button(action: library) {
+            Label("Routines", systemImage: "chevron.left").touchTarget()
+          }
+          Spacer()
+          Button {
+            dismiss()
+          } label: {
+            Text("Minimize").touchTarget()
+          }
+        }.frame(minHeight: 48).padding(.horizontal, 22).padding(.top, 15)
+      }
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           HStack {
@@ -108,14 +118,20 @@ struct ActiveWorkout: View {
       .scrollDismissesKeyboard(.interactively)
       if let field {
         HStack {
-          Button("Next") {
+          Button {
             let order = run.rows.filter { expanded.contains($0.id) }.flatMap { $0.sets }.flatMap {
               [SetField.weight($0.id), .reps($0.id)]
             }
             self.field = order.drop(while: { $0 != field }).dropFirst().first
-          }.frame(minHeight: 44)
+          } label: {
+            Text("Next").touchTarget()
+          }
           Spacer()
-          Button("Done") { self.field = nil }.bold().frame(minHeight: 44)
+          Button {
+            self.field = nil
+          } label: {
+            Text("Done").bold().touchTarget()
+          }
         }.padding(.horizontal, 22)
       } else {
         VStack(spacing: 10) {

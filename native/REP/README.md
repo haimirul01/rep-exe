@@ -1,6 +1,6 @@
-# REP.EXE for iOS · 2.1.0 (2)
+# REP.EXE for iOS · 2.2.0 (3)
 
-Version 2.1 adds six evolving landscapes, workout feedback, replayable flame reveals and collectible achievement artwork. See the [changelog](../../CHANGELOG.md).
+Version 2.2 adds a workout journal, reusable routines, resumable workouts, optional set tracking and exercise history. See the [changelog](../../CHANGELOG.md).
 
 Open [REP.xcodeproj](REP.xcodeproj) with Xcode 26.0.1, select **REP**, and run on an iPhone simulator. Both the app and embedded FlameWidget extension target iOS 17 and later. The original Scriptable app remains at the repository root. The native project is tracked directly by the parent repository.
 
@@ -70,7 +70,7 @@ To preview the 12-week unlock in a Debug simulator build, launch with **both** `
 
 1. Before changing goals or logging in the native app, run [Tools/Export.js](Tools/Export.js) as a separate script in Scriptable. Save the exported JSON in Files.
 2. Open the native app and select **… → Import Scriptable JSON**. Review the workout and target counts and confirm. There is no ongoing sync.
-3. The importer accepts Scriptable version 1 histories and native versions 2–4. It checks unique workout dates, future entries and Monday goal keys. It refuses to replace existing workouts, goals, routines or an active session. Compare totals with Scriptable before retiring the original.
+3. The importer accepts Scriptable version 1 histories and native versions 2–4. It checks unique workout dates, future entries and Monday goal keys. It refuses to replace existing workouts, goals, routines or an active session. A native version 4 file also brings its routines, unfinished workout, set details and milestone acknowledgements. The app has no export command. Compare totals with Scriptable before retiring the original.
 
 ## Install on a physical iPhone
 

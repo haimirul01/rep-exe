@@ -33,7 +33,11 @@ struct WorkoutJournal: View {
         HStack {
           Text("Workout history").font(.title2.bold())
           Spacer()
-          Button("Done") { dismiss() }.frame(minHeight: 44)
+          Button {
+            dismiss()
+          } label: {
+            Text("Done").touchTarget()
+          }
         }
         let layout =
           type.isAccessibilitySize
@@ -54,8 +58,11 @@ struct WorkoutJournal: View {
           HStack(spacing: 0) {
             Text(dateLabel(month.first, monthOnly: true)).font(.title3.bold())
             Spacer()
-            Button("Today") { selected = stats.today }.font(.subheadline.bold()).frame(
-              minHeight: 44)
+            Button {
+              selected = stats.today
+            } label: {
+              Text("Today").font(.subheadline.bold()).touchTarget()
+            }
             monthButton(-1, month)
             monthButton(1, month)
           }

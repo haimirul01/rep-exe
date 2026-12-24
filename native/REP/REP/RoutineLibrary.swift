@@ -54,7 +54,11 @@ struct RoutineLibrary: View {
             Image(systemName: "chevron.down").font(.caption2)
           }.frame(minWidth: 48, minHeight: 44)
         }.accessibilityLabel("Weight unit").accessibilityValue(training.unit.rawValue)
-        Button("Done") { dismiss() }.frame(minHeight: 44)
+        Button {
+          dismiss()
+        } label: {
+          Text("Done").touchTarget()
+        }
       }.padding(.horizontal, 22).padding(.top, 18)
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
@@ -96,8 +100,8 @@ struct RoutineLibrary: View {
                   editing = routine
                 } label: {
                   Text(routine.name).font(.title3.bold()).foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                }.frame(minHeight: 44)
+                    .multilineTextAlignment(.leading).touchTarget()
+                }
                 Spacer()
                 Menu {
                   Button("Edit routine", systemImage: "pencil") { editing = routine }
@@ -161,6 +165,11 @@ struct RoutineLibrary: View {
 }
 
 extension View {
+  // Use inside a button label. A frame around the button leaves only its text tappable.
+  func touchTarget() -> some View {
+    frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+  }
+
   func primaryWorkoutAction() -> some View {
     font(.headline).foregroundStyle(.white).padding(.horizontal, 12)
       .frame(maxWidth: .infinity, minHeight: 54)

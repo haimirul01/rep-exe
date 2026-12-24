@@ -35,7 +35,11 @@ struct CollectionView: View {
         HStack {
           Text("Flame evolution").font(.title.bold())
           Spacer()
-          Button("Done") { dismiss() }
+          Button {
+            dismiss()
+          } label: {
+            Text("Done").touchTarget()
+          }
         }
         Text("Best streak · \(stats.best) weeks    /    \(stats.xp) XP").font(
           .subheadline.monospacedDigit()

@@ -2,10 +2,13 @@
 
 REP.EXE turns gym attendance into character progression. Log or undo a workout in the native iPhone app or directly on its large Home Screen widget. Both use the same offline history, weekly goals and twelve-week heatmap.
 
-## Native iOS · v2.1.0
+## Native iOS · v2.2.0
 
 Open [REP.xcodeproj](native/REP/REP.xcodeproj) in Xcode, select the shared **REP** scheme and run on iOS 17 or later. See the [native guide](native/REP/README.md) for device signing, widget setup, Scriptable import and tests.
 
+- Build [routines](native/REP/Screenshots/Routines.png) and check off exercises in an [active workout](native/REP/Screenshots/ActiveWorkout.png) that survives closing the app.
+- Record optional [sets, weights and repetitions](native/REP/Screenshots/SetsExpanded.png) in kg or lb. See your previous sets, [load records and exercise history](native/REP/Screenshots/ExerciseHistory.png).
+- Review or correct past days in the [workout journal](native/REP/Screenshots/Journal.png).
 - Each of the six flame stages has its own [pixel landscape](native/REP/Screenshots/Environments.png).
 - Logging a workout animates the XP bar and flame. Weekly bonuses and level-ups share one award message.
 - New flame stages get a skippable reveal. Tap the flame to replay unlocked stages or inspect the [achievement collection](native/REP/Screenshots/Collection.png).

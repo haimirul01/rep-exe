@@ -89,7 +89,11 @@ struct ExerciseHistory: View {
           Text("EXERCISE HISTORY").tracking(2).font(.caption.monospaced().bold()).foregroundStyle(
             Color.ice)
           Spacer()
-          Button("Done") { dismiss() }.frame(minHeight: 44)
+          Button {
+            dismiss()
+          } label: {
+            Text("Done").touchTarget()
+          }
         }
         Text(exercise.name).font(.largeTitle.bold())
         HStack(spacing: 24) {
