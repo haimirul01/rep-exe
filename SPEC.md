@@ -1,4 +1,6 @@
-# REP.EXE product and engineering decisions
+# REP.EXE: original JavaScript design
+
+> This describes the first version, a read-only widget for the Scriptable app. For the current iPhone app, see the [README](README.md) and [native guide](native/REP/README.md).
 
 ## Implementation plan
 

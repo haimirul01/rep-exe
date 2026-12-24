@@ -1,17 +1,46 @@
 # REP.EXE
 
-REP.EXE turns gym attendance into character progression. Log or undo a workout in the native iPhone app or directly on its large Home Screen widget. Both use the same offline history, weekly goals and twelve-week heatmap.
+An iPhone gym tracker that turns showing up into character progression. Log a workout in the app or from its Home Screen widget to earn XP, level up and keep a pixel-art flame alive.
 
-## Native iOS · v2.1.0
+<img src="native/REP/Screenshots/Dashboard.png" width="300" alt="REP.EXE dashboard showing a 12-week streak, level 15 and a workout heatmap">
 
-Open [REP.xcodeproj](native/REP/REP.xcodeproj) in Xcode, select the shared **REP** scheme and run on iOS 17 or later. See the [native guide](native/REP/README.md) for device signing, widget setup, Scriptable import and tests.
+*Shown with demo data.*
 
-- Each of the six flame stages has its own [pixel landscape](native/REP/Screenshots/Environments.png).
-- Logging a workout animates the XP bar and flame. Weekly bonuses and level-ups share one award message.
-- New flame stages get a skippable reveal. Tap the flame to replay unlocked stages or inspect the [achievement collection](native/REP/Screenshots/Collection.png).
-- Six original collectibles appear in the app and [widget](native/REP/Screenshots/Home.png). Unlocks earned on the widget wait for the app to present them.
+## Features
 
-See the [changelog](CHANGELOG.md) for release details.
+- **One-tap logging** and undo, in the app or on the large interactive widget
+- **XP, levels and ranks:** 100 XP per workout day, plus 200 XP for meeting your weekly goal
+- **Weekly streaks** that allow rest days, with a goal of 1 to 7 days
+- **Six flame stages**, each with its own animated landscape and unlock scene
+- **Six collectible achievements** and a 12-week activity heatmap
+- **Offline and private:** no account, server or tracking
+
+## How it works
+
+Built with SwiftUI, WidgetKit and App Intents, with no third-party packages.
+
+- The app and widget share one JSON file through an App Group. File locking and revision checks stop an outdated widget tap from overwriting newer data.
+- XP, levels and streaks are recalculated from workout history, so undo always gives a consistent result.
+- The project began as a JavaScript widget for Scriptable. Shared test cases check the Swift rules against that original.
+
+## Run it
+
+You need a Mac with Xcode 26.
+
+1. Clone the repository and open `native/REP/REP.xcodeproj`.
+2. Select the **REP** scheme and an iPhone simulator running iOS 17 or later.
+3. Press **Command + R**.
+
+To run it on your own iPhone, follow the signing steps in the [native guide](native/REP/README.md). Release notes are in the [changelog](CHANGELOG.md).
+
+## What's next
+
+In development on a feature branch:
+
+- Monthly workout journal with corrections for past days
+- Reusable routines and workouts you can resume
+- Optional set, weight and repetition tracking
+- Exercise history and load records
 
 ## Original Scriptable edition
 
