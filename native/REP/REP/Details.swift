@@ -25,6 +25,7 @@ struct GoalView: View {
 }
 
 struct CollectionView: View {
+  let dates: [Achievement: String]
   @State private var replay: Flame?
   @Environment(\.dismiss) private var dismiss
   let stats: Stats
@@ -62,20 +63,7 @@ struct CollectionView: View {
           }
         }
         Divider()
-        Text("Achievements").font(.title2.bold())
-        ForEach(0..<6) { i in
-          HStack(spacing: 16) {
-            Image(systemName: Awards.icons[i]).frame(width: 25).foregroundStyle(
-              stats.badges[i] ? Color.ice : Color.fog)
-            VStack(alignment: .leading) {
-              Text(Stats.names[i]).font(.headline)
-              Text(Stats.goals[i]).font(.subheadline).foregroundStyle(Color.fog)
-            }
-            Spacer()
-            Image(systemName: stats.badges[i] ? "checkmark.circle.fill" : "lock").foregroundStyle(
-              stats.badges[i] ? Color.ice : Color.fog)
-          }
-        }
+        AchievementShelf(stats: stats, dates: dates)
       }.padding(24)
     }.background(Color.night).presentationDragIndicator(.visible)
       .fullScreenCover(item: $replay) { stage in EvolutionScene(stage: stage) }

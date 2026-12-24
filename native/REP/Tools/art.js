@@ -199,3 +199,6 @@ for(let y=0;y<1024;y++)for(let x=0;x<1024;x++){
   dot(x,y,ix>=0&&iy>=0&&ix<64&&iy<64&&src[i+3]?src.toString('hex',i,i+3):'0b1630')
 }
 save('REP/Assets.xcassets/AppIcon.appiconset/Flame.png')
+
+// Collectibles share the same pixel grid primitives and PNG encoder.
+require('./collectibles')({begin, dot, poly, star, save, bitmap: () => pixels})

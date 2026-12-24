@@ -27,6 +27,24 @@ struct Store {
     return result
   }
 
+  func claimAchievements(revision: Int, day: String) throws -> [Achievement] {
+    var batch: [Achievement] = []
+    _ = try transaction { state in
+      guard state.revision == revision, day == Day.key() else { throw TrackerError.stale }
+      guard state.evolution?.pending == nil, var record = state.achievements,
+        !record.pending.isEmpty
+      else { return }
+      let stats = Stats(state, day)
+      batch = Achievement.allCases.filter {
+        record.pending.contains($0) && !record.seen.contains($0) && $0.earned(stats)
+      }
+      record.seen += batch
+      record.pending = []
+      state.achievements = record
+    }
+    return batch
+  }
+
   @discardableResult
   func commit(_ edit: History.Edit, day: String, revision: Int) throws -> History {
     try transaction { state in
@@ -34,7 +52,7 @@ struct Store {
       let previous = state
       try state.apply(edit, today: day)
       if state.revision != revision {
-        state.trackEvolution(from: previous, edit: edit, day: day)
+        state.trackMilestones(from: previous, edit: edit, day: day)
       }
     }
   }

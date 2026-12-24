@@ -17,7 +17,7 @@ final class EvolutionTests: XCTestCase {
       let before = fixture(flame.threshold - 1)
       var after = before
       try after.apply(.workout(true), today: today)
-      after.trackEvolution(from: before, edit: .workout(true), day: today)
+      after.trackMilestones(from: before, edit: .workout(true), day: today)
       let stats = Stats(after, today)
       XCTAssertEqual(after.evolution?.eligible(stats), flame)
       XCTAssertFalse(flame.replayable(best: stats.best - 1))
@@ -31,7 +31,7 @@ final class EvolutionTests: XCTestCase {
     let previous = History(days: [today])
     var qualified = previous
     try qualified.apply(.goal(1), today: today)
-    qualified.trackEvolution(from: previous, edit: .goal(1), day: today)
+    qualified.trackMilestones(from: previous, edit: .goal(1), day: today)
     XCTAssertEqual(qualified.evolution?.eligible(Stats(qualified, today)), .ignited)
     let later = Day.shift(week, 21)
     var restarted = qualified

@@ -13,6 +13,7 @@ struct ContentView: View {
   @Environment(\.verticalSizeClass) private var verticalSize
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var unlocks: [Achievement] = []
   @State private var feedback: WorkoutFeedback?
   @State private var evolution: Flame?
   @State private var history: History?
@@ -42,7 +43,7 @@ struct ContentView: View {
         dashboard(stats, history.revision)
           .sheet(item: $panel) { item in
             switch item {
-            case .collection: CollectionView(stats: stats)
+            case .collection: CollectionView(dates: history.unlockDays(), stats: stats)
             case .goal:
               GoalView(stats: stats) { value in
                 panel = nil
@@ -73,7 +74,15 @@ struct ContentView: View {
     }
     .preferredColorScheme(.dark).tint(.ice)
     .onAppear(perform: refresh)
+    .onChange(of: panel) { unlocks = [] }
+    .task(id: unlocks) {
+      guard !unlocks.isEmpty else { return }
+      do { try await Task.sleep(for: .milliseconds(2250)) } catch { return }
+      unlocks = []
+    }
+    .sensoryFeedback(.success, trigger: unlocks) { _, items in !items.isEmpty }
     .onChange(of: phase) {
+      unlocks = []
       feedback = nil
       if phase == .background { evolution = nil }
       if phase == .active { refresh() }
@@ -83,6 +92,8 @@ struct ContentView: View {
       do {
         if let stage = try store.claimEvolution(revision: revision, day: today) {
           evolution = stage
+        } else {
+          unlocks = try store.claimAchievements(revision: revision, day: today)
         }
         history = try store.read()
       } catch TrackerError.stale {
@@ -137,7 +148,7 @@ struct ContentView: View {
   // that interval cancels the pending milestone in the shared store.
   private var readyRevision: Int? {
     guard phase == .active, feedback == nil, panel == nil, evolution == nil,
-      let history, history.evolution?.pending != nil
+      let history, history.evolution?.pending != nil || history.achievements?.pending.isEmpty == false
     else { return nil }
     return history.revision
   }
@@ -158,6 +169,7 @@ struct ContentView: View {
       guard let previous = history, previous.revision == revision else { return }
       let saved = try store.commit(edit, day: today, revision: revision)
       guard saved.revision != revision else { return }
+      unlocks = []
       history = saved
       feedback = nil
       if case .workout(true) = edit {
@@ -306,6 +318,11 @@ struct ContentView: View {
         }.frame(maxWidth: 600)
       }
       .clipped()
+      .overlay(alignment: .center) {
+        if !unlocks.isEmpty {
+          AchievementNotice(items: unlocks)
+        }
+      }
       .overlay(alignment: .bottom) {
         if let feedback {
           AwardIndicator(feedback: feedback).id(feedback.id).padding(.bottom, 4)

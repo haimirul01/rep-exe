@@ -32,13 +32,15 @@ struct EvolutionState: Codable, Equatable {
 }
 
 extension History {
-  mutating func trackEvolution(from previous: History, edit: Edit, day: String) {
+  mutating func trackMilestones(from previous: History, edit: Edit, day: String) {
     if case .restore = edit {
+      achievements = nil
       evolution = nil
       return
     }
     let before = Stats(previous, day)
     let after = Stats(self, day)
+    trackAchievements(before: before, after: after, day: day)
     var state = previous.evolution ?? EvolutionState(presented: Flame.at(before.best).rawValue)
     if state.eligible(after) == nil { state.clear() }
     if after.flame.rawValue > before.flame.rawValue && after.flame.rawValue > state.presented {

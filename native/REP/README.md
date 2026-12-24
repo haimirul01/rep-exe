@@ -1,4 +1,6 @@
-# REP.EXE for iOS
+# REP.EXE for iOS · 2.1.0 (2)
+
+Version 2.1 adds six evolving landscapes, workout feedback, replayable flame reveals and collectible achievement artwork. See the [changelog](../../CHANGELOG.md).
 
 Open [REP.xcodeproj](REP.xcodeproj) with Xcode 26.0.1, select **REP**, and run on an iPhone simulator. Both the app and embedded FlameWidget extension target iOS 17 and later. The original Scriptable app remains at the repository root. The native project is tracked directly by the parent repository.
 
@@ -9,6 +11,16 @@ Log one workout per local day. Use the same button to undo today's workout. Tap 
 The chart runs from Monday through Sunday, with the current week on the right. A bright square is a workout, the outline marks today and the dimmest cells are future days. Each workout gives 100 XP. Reaching the goal gives 200 extra XP once that week. Levels start at 1 and advance every 500 XP. A partially completed week keeps last week's streak alive. Missed weeks end the current streak without taking away XP or achievements. Undo recalculates earned rewards.
 
 Add the large REP.EXE widget using the Home Screen widget gallery. The button logs or undoes directly through a parameterized App Intent. Other taps launch the app. WidgetKit controls redraws. The extension uses a static cel and requests a timeline at local midnight and following edits. The app animates eight discrete frames per stage while active, with a still frame under Reduce Motion.
+
+After a successful log in the app, the flame surges, the segmented bar fills and a floating award shows the XP earned. Weekly completion and level-ups appear together when they coincide. The landscape changes with the current flame stage.
+
+## Achievements
+
+Tap the flame to see the [collection](Screenshots/Collection.png), then select a collectible to [inspect its artwork](Screenshots/AchievementDetail.png). Locked items show progress. For older or imported records, attendance dates come from sorted workouts. Goal, streak and level dates are omitted when earlier goal edits make the exact unlock day uncertain. New unlocks save their local date alongside the workout or goal edit.
+
+The app groups new achievements into [one notice](Screenshots/AchievementUnlock.png) after XP feedback and any evolution reveal. Widget unlocks wait for the app. Undo removes invalid rewards and cancels pending notices. Previously presented achievements stay acknowledged, even after undo and re-logging. Existing rewards and imports are silent. No achievement grants XP. Reduce Motion and VoiceOver use a still notice.
+
+Compare [all six sprites in both states](Screenshots/Achievements.png). Run `node Tools/art.js` to regenerate them. For an isolated Debug simulator preview, launch with `-sampleHistory -achievementDemo` and log once to unlock First Rep, On Target and Ignited together.
 
 ## Evolution reveals
 
@@ -49,11 +61,13 @@ Shared/Store.swift holds a lock through the read, validation and atomic file rep
 Run from this directory on a Mac with the indicated simulator installed.
 
 ```sh
-node Tools/fixtures.js
 xcodebuild -project REP.xcodeproj -scheme REP -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest' -parallel-testing-enabled NO test
+xcodebuild -project REP.xcodeproj -scheme REP -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The fixture generator uses the original JS logic. Regenerate after changes to those rules and review the JSON diff. Run `npm test` at the repository root for the original suite. The dashboard UI test uses an isolated temporary store with the Debug simulator argument `-sampleHistory`. Run `node Tools/art.js` with Node 22 to regenerate the included original sprites, landscape and app icon.
+The [shared REP scheme](REP.xcodeproj/xcshareddata/xcschemes/REP.xcscheme) includes both test targets and builds the embedded widget. Keep it shared in Xcode’s Manage Schemes. The unsigned Release command checks device compilation and packaging. Use the signing steps above to install on a phone.
+
+Run `node Tools/fixtures.js` after changes to the original JS rules and review the JSON diff. Run `npm test` at the repository root for the original suite. The dashboard UI test uses an isolated temporary store with the Debug simulator argument `-sampleHistory`. Run `node Tools/art.js` with Node 22 to regenerate the included original sprites, landscape and app icon.
 
 On a physical phone verify a fresh install, widget-to-app and app-to-widget updates, rapid repeated taps, relaunch, midnight rollover, reduced motion, tinted widget rendering, and Files import. Check the iOS 17 runtime separately before release.
 

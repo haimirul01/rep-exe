@@ -10,6 +10,10 @@ enum Sample {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let today = Day.key()
       let week = Day.monday(today)
+      if ProcessInfo.processInfo.arguments.contains("-achievementDemo") {
+        try store.commit(.goal(1), day: today, revision: 0)
+        return store
+      }
       var history = History()
       let evolving = ProcessInfo.processInfo.arguments.contains("-evolutionDemo")
       for i in 1...(evolving ? 11 : 12) {

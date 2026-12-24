@@ -141,19 +141,23 @@ struct ActivityGrid: View {
   }
 }
 
+struct Relic: View {
+  let item: Achievement
+  let unlocked: Bool
+  var body: some View {
+    PixelArt.image(item.asset(unlocked)).interpolation(.none).resizable().scaledToFit()
+      .accessibilityLabel(item.title + (unlocked ? " unlocked" : " locked"))
+  }
+}
+
 struct Awards: View {
   let stats: Stats
-  static let icons = [
-    "bolt.fill", "scope", "flame.fill", "diamond.fill", "shield.lefthalf.filled", "trophy.fill",
-  ]
   var body: some View {
-    HStack(spacing: 6) {
-      ForEach(0..<6) { i in
-        Image(systemName: Self.icons[i]).resizable().scaledToFit()
-          .foregroundStyle(stats.badges[i] ? Color.ice : Color.fog.opacity(0.48))
-          .accessibilityLabel(Stats.names[i] + (stats.badges[i] ? " unlocked" : " locked"))
+    HStack(spacing: 2) {
+      ForEach(Achievement.allCases) { item in
+        Relic(item: item, unlocked: item.earned(stats))
       }
-    }.frame(height: 16)
+    }.frame(height: 19)
   }
 }
 
