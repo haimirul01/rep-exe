@@ -7,14 +7,20 @@ enum SetField: Hashable {
 
 struct SetTracker: View {
   let row: WorkoutRun.Row
+  let log: ExerciseLog
   let unit: WeightUnit
   let focus: FocusState<SetField?>.Binding
   let edit: (WorkoutSet.Edit) -> Void
   @Environment(\.dynamicTypeSize) private var type
+  @AppStorage("showLoadRecords") private var feedback = true
+  @State private var record: WorkoutSet?
+  @State private var historyOpen = false
+  @State private var confirming = false
   @State private var removing: WorkoutSet?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      reference
       ForEach(Array(row.sets.enumerated()), id: \.element.id) { index, set in
         let number = index + 1
         let layout =
@@ -46,6 +52,17 @@ struct SetTracker: View {
               .frame(width: 44, height: 46).contentShape(Rectangle())
           }.accessibilityLabel("Remove set \(number)")
         }
+        if let sets = log.previous?.measured, sets.indices.contains(index) {
+          Text("Last  " + unit.summary(sets[index])).font(.caption.monospacedDigit())
+            .foregroundStyle(Color.fog).padding(.leading, 66)
+        }
+      }
+      if let sets = log.previous?.measured, sets.count > row.sets.count {
+        ForEach(Array(sets.enumerated().dropFirst(row.sets.count)), id: \.element.id) {
+          index, item in
+          Text("Last set \(index+1)   " + unit.summary(item)).font(.caption.monospacedDigit())
+            .foregroundStyle(Color.fog)
+        }
       }
       ViewThatFits(in: .horizontal) {
         HStack { actions }
@@ -56,12 +73,85 @@ struct SetTracker: View {
       )
       .font(.caption).foregroundStyle(Color.fog)
     }.padding(.bottom, 16)
+      .sheet(isPresented: $historyOpen) {
+        ExerciseHistory(exercise: row.exercise, log: log, unit: unit)
+      }
+      .onChange(of: row.sets) { old, new in
+        record = nil
+        guard feedback,
+          let checked = new.first(where: { item in
+            item.completed && old.contains { $0.id == item.id && !$0.completed }
+          }), log.breaksRecord(checked, in: row)
+        else { return }
+        record = checked
+      }
+      .task(id: record?.id) {
+        guard record != nil else { return }
+        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        record = nil
+      }
+      .alert("Append previous sets?", isPresented: $confirming) {
+        Button("Append") { copyPrevious(append: true) }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Keep all current sets and add the previous values as unchecked sets at the end.")
+      }
       .alert(item: $removing) { set in
         Alert(
           title: Text("Remove set?"), message: Text("This also removes its recorded values."),
           primaryButton: .destructive(Text("Remove")) { edit(.remove(set.id)) },
           secondaryButton: .cancel())
       }
+  }
+
+  private func copyPrevious(append: Bool) {
+    guard let previous = log.previous else { return }
+    edit(.copyPrevious(previous.measured, append: append))
+  }
+
+  private var reference: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack {
+        if let previous = log.previous {
+          Text("Previous · " + Day.performanceDate(previous.day))
+            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.fog)
+        } else {
+          Text("No previous sets").font(.subheadline).foregroundStyle(Color.fog)
+        }
+        Spacer()
+        Button {
+          focus.wrappedValue = nil
+          historyOpen = true
+        } label: {
+          Label("History", systemImage: "chart.xyaxis.line").font(.subheadline.bold()).frame(
+            minHeight: 44)
+        }
+      }
+      if log.previous != nil {
+        HStack {
+          Button {
+            focus.wrappedValue = nil
+            if row.hasSetEntries { confirming = true } else { copyPrevious(append: false) }
+          } label: {
+            Label("Copy previous sets", systemImage: "arrow.down.doc").font(.subheadline.bold())
+              .frame(minHeight: 44)
+          }.layoutPriority(1)
+          Spacer(minLength: 0)
+          if let record, feedback, let kg = record.kilograms {
+            let value = unit.display(kg) + " " + unit.rawValue
+            ViewThatFits(in: .horizontal) {
+              Label("Load PR · " + value, systemImage: "trophy.fill")
+              Label("PR", systemImage: "trophy.fill")
+              Image(systemName: "trophy.fill")
+            }
+            .font(.caption.bold()).foregroundStyle(Color(red: 1, green: 0.81, blue: 0.39))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("New load record, " + value)
+            .accessibilityIdentifier("loadRecord")
+          }
+        }
+      }
+    }
   }
 
   @ViewBuilder private var actions: some View {
@@ -170,7 +260,8 @@ struct RecordedSets: View {
         .foregroundStyle(set.completed ? Color.ice : Color.fog)
       Text("Set \(number)").foregroundStyle(Color.fog)
       Spacer()
-      Text(weight + "  ×  " + reps + " reps").monospacedDigit()
+      Text(weight + "  ×  " + reps + " reps").monospacedDigit().foregroundStyle(
+        set.completed ? Color.white : Color.fog)
     }.font(.footnote).padding(.leading, 22)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Set \(number), \(status), \(weight), \(reps) reps")

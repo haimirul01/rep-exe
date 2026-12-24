@@ -50,6 +50,7 @@ struct WorkoutSet: Identifiable, Codable, Equatable {
 
   enum Edit {
     case append, duplicateLast
+    case copyPrevious([WorkoutSet], append: Bool)
     case remove(UUID)
     case toggle(UUID)
     case weight(UUID, Decimal?)
@@ -62,9 +63,24 @@ extension WorkoutRun.Row {
     "\(sets.filter(\.completed).count)/\(sets.count) sets"
   }
 
+  var hasSetEntries: Bool {
+    sets.contains { $0.completed || $0.kilograms != nil || $0.reps != nil }
+  }
+
   mutating func editSets(_ edit: WorkoutSet.Edit) throws {
     switch edit {
     case .append: sets.append(WorkoutSet())
+    case .copyPrevious(let source, let append):
+      guard append || !hasSetEntries else { throw TrackerError.stale }
+      let start = append ? sets.count : 0
+      let values = source.filter { $0.completed && ($0.kilograms != nil || $0.reps != nil) }
+      guard !values.isEmpty, values.allSatisfy(\.valid) else { throw TrackerError.invalid }
+      for (offset, value) in values.enumerated() {
+        let index = start + offset
+        if index == sets.count { sets.append(WorkoutSet()) }
+        sets[index].kilograms = value.kilograms
+        sets[index].reps = value.reps
+      }
     case .duplicateLast:
       guard let last = sets.last else { throw TrackerError.stale }
       sets.append(WorkoutSet(kilograms: last.kilograms, reps: last.reps))

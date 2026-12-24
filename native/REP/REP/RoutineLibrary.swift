@@ -7,6 +7,7 @@ struct RoutineLibrary: View {
   @Environment(\.dismiss) private var dismiss
   @State private var editing: Routine?
   @State private var deleting: Routine?
+  @State private var browsing = false
   @State private var showLibrary = false
   private var training: Training { history.training }
 
@@ -18,7 +19,8 @@ struct RoutineLibrary: View {
     Group {
       if let run = training.active, !showLibrary {
         ActiveWorkout(
-          run: run, unit: training.unit, logged: stats.logged, today: stats.today, change: change,
+          run: run, history: history, unit: training.unit, logged: stats.logged, today: stats.today,
+          change: change,
           library: { showLibrary = true },
           finish: {
             save(
@@ -64,6 +66,18 @@ struct RoutineLibrary: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(Color.track, in: RoundedRectangle(cornerRadius: 14))
             }.padding(.vertical, 14)
+          }
+          if !history.sessions.isEmpty || !training.routines.isEmpty {
+            Button {
+              browsing = true
+            } label: {
+              HStack {
+                Label("Exercise history", systemImage: "chart.xyaxis.line")
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption)
+              }.font(.subheadline.bold()).frame(minHeight: 48).contentShape(Rectangle())
+            }
+            Divider()
           }
           if training.routines.isEmpty {
             VStack(spacing: 14) {
@@ -127,8 +141,12 @@ struct RoutineLibrary: View {
         Label("New routine", systemImage: "plus").primaryWorkoutAction()
       }.padding(20)
     }
+    .sheet(isPresented: $browsing) { ExerciseBrowser(history: history) }
     .sheet(item: $editing) { routine in
-      RoutineEditor(original: routine, isNew: !training.routines.contains { $0.id == routine.id }) {
+      RoutineEditor(
+        history: history, original: routine,
+        isNew: !training.routines.contains { $0.id == routine.id }
+      ) {
         change(.save($0))
       }
     }
@@ -155,10 +173,13 @@ private struct RoutineEditor: View {
   @State private var draft: Routine
   @State private var addition = ""
   @FocusState private var entering: Bool
+  @State private var choosing = false
+  let history: History
   let isNew: Bool
   let save: (Routine) -> Void
 
-  init(original: Routine, isNew: Bool, save: @escaping (Routine) -> Void) {
+  init(history: History, original: Routine, isNew: Bool, save: @escaping (Routine) -> Void) {
+    self.history = history
     _draft = State(initialValue: original)
     self.isNew = isNew
     self.save = save
@@ -220,8 +241,15 @@ private struct RoutineEditor: View {
               Image(systemName: "plus.circle.fill").font(.title2).frame(width: 44, height: 44)
             }.buttonStyle(.borderless).accessibilityLabel("Insert exercise")
           }
+          Button {
+            choosing = true
+          } label: {
+            Label("Reuse exercise", systemImage: "list.bullet").frame(minHeight: 44)
+          }.buttonStyle(.borderless)
         } footer: {
-          Text("Drag to reorder. Tap a name to edit it.")
+          Text(
+            "Reuse an exercise to keep its history. Typing a new name creates a separate exercise. Drag to reorder."
+          )
         }
         .listRowBackground(Color.track.opacity(0.55))
       }.scrollContentBackground(.hidden).background(Color.night)
@@ -239,5 +267,10 @@ private struct RoutineEditor: View {
           }
         }
     }.tint(.ice).interactiveDismissDisabled()
+      .sheet(isPresented: $choosing) {
+        ExerciseBrowser(history: history, excluded: Set(draft.exercises.map(\.id))) { exercise in
+          draft.exercises.append(exercise)
+        }
+      }
   }
 }

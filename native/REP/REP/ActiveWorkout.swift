@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ActiveWorkout: View {
   let run: WorkoutRun
+  let history: History
   let unit: WeightUnit
   let logged: Bool
   let today: String
@@ -87,7 +88,9 @@ struct ActiveWorkout: View {
                 }.accessibilityLabel("Remove " + row.exercise.name)
               }
               if expanded.contains(row.id) {
-                SetTracker(row: row, unit: unit, focus: $field) { change(.sets(row.id, $0)) }
+                SetTracker(
+                  row: row, log: ExerciseLog(row.id, history: history), unit: unit, focus: $field
+                ) { change(.sets(row.id, $0)) }
               }
             }
             Divider()
@@ -160,7 +163,7 @@ struct ActiveWorkout: View {
     } message: {
       Text(
         "\(run.completed) of \(run.rows.count) completed. "
-          + (run.partial ? "Unfinished exercises will be marked as skipped. " : "")
+          + (run.partial ? "Unchecked exercises keep any recorded sets. " : "")
           + (logged ? "Save to today’s entry without extra XP." : "Log attendance for \(today)."))
     }
   }

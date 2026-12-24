@@ -14,6 +14,16 @@ Add the large REP.EXE widget using the Home Screen widget gallery. The button lo
 
 After a successful log in the app, the flame surges, the segmented bar fills and a floating award shows the XP earned. Weekly completion and level-ups appear together when they coincide. The landscape changes with the current flame stage.
 
+## Exercise history · V2.2d
+
+Open **Routines → Exercise history** or expand an exercise during a workout and tap **History**. The [history screen](Screenshots/ExerciseHistory.png) shows saved sessions, completed sets, the heaviest checked load and a chart of daily peaks. Dashes indicate missing measurements. Turn **Show new load records** off here to hide the [inline notice](Screenshots/LoadRecord.png).
+
+In the routine editor choose **Reuse exercise** to link a movement to its history. Typing the same name for a new exercise starts a separate history. Renaming an existing exercise keeps the link.
+
+The [previous workout reference](Screenshots/PreviousPerformance.png) uses the most recent checked sets with recorded values. **Copy previous sets** creates unchecked entries. If you already entered anything, you can append or cancel. Loads and records have no effect on XP.
+
+For an isolated simulator preview, launch a Debug build with both `-sampleHistory` and `-performanceDemo`.
+
 ## Optional sets · V2.2c
 
 Choose kg or lb in the Routines header. In the routine editor, tap **+ Sets** beside an exercise to plan blank sets, or leave it unplanned. During a workout, use the chevron beside the exercise to [expand its sets](Screenshots/SetsExpanded.png). The exercise checkmark still works without any numbers.

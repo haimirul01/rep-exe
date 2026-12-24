@@ -1,4 +1,4 @@
-# Workout journal and routines · V2.2c
+# Workout journal and routines · V2.2d
 
 ## One shared history
 
@@ -38,6 +38,17 @@ Training stores the display preference, defaulting to kg. The pound factor is ex
 
 Valid numeric edits, set mutations and unit changes use the locked training transaction. They rotate the training revision without changing attendance or scheduling rewards. Unfinished input formatting is transient. The journal uses the same unit preference as the checklist.
 
-## Extension point
+## V2.2d · Exercise identity
 
-V2.2d can query completed snapshots by stable exercise ID and civil date, excluding the current run. Use the recorded order and canonical loads. A missing value indicates no measurement.
+Schema 4 stays unchanged. History, load records and the chart are computed from saved runs. Version 1 and 2 attendance has no exercise measurements. Version 3 checklists can appear in session history without contributing invented measurements. No migration assigns identities based on names.
+
+A new exercise gets a fresh UUID. Renaming or reordering an exercise, duplicating a routine and explicitly selecting **Reuse exercise** preserve that UUID. Editing the name in one routine leaves other routines and saved snapshots intact. Use a new exercise for a different movement. Previously independent exercises remain separate even if spelled identically. A picker entry comes from the first saved routine with that ID or, if absent, the most recent saved snapshot. Each historical entry shows its own exercise and routine names. When picker labels match, the source routine and a short UUID prefix distinguish them.
+
+## Previous performance and records
+
+- Each finished run containing the exercise counts as one session, even if its checklist is incomplete. Civil dates sort newest first. On the same date, later appended runs come first. The active run is outside this history.
+- An exercise checkmark and a set checkmark are independent. A previous reference takes the latest run with at least one checked set containing a weight or repetitions. Only those measured, checked sets appear, in their completed-set order. Dashes mean unrecorded. The full history also shows unchecked rows for review.
+- **Copy previous sets** fills untouched blank slots in order and adds rows if needed. If any current row is checked or contains a value (including zero), only a confirmed append is allowed. Destination rows keep their own IDs. Copied values never transfer completion flags.
+- The chart uses the greatest checked load for each recorded day. Zero load is bodyweight. Missing load and explicitly zero repetitions do not qualify for a load record. A checked load with unspecified reps is shown with a dash. Ties prefer more known repetitions, then the newest day. Comparisons use unrounded decimal kilograms, regardless of display preference.
+- A first load establishes a baseline. The history trophy marks a run whose best load strictly exceeded the previous best at that time, using finish order for same-day runs. The optional inline notice appears only when a newly checked set strictly exceeds both the saved best and all other qualifying checked sets in the active exercise. It clears on edits or dismissal. Only finishing puts the result into history. The local notice preference is independent of workout data and controls only the live notice.
+- Removing a detailed day changes subsequent lookups immediately without scheduling a record celebration. No record or set changes XP, streaks, flames or achievements.

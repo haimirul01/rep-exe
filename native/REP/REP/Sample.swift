@@ -14,6 +14,10 @@ enum Sample {
         try store.commit(.goal(1), day: today, revision: 0)
         return store
       }
+      if ProcessInfo.processInfo.arguments.contains("-performanceDemo") {
+        try store.commit(.restore(performance(today)), day: today, revision: 0)
+        return store
+      }
       var days: [String] = []
       var targets: [String: Int] = [:]
       let evolving = ProcessInfo.processInfo.arguments.contains("-evolutionDemo")
@@ -51,5 +55,33 @@ enum Sample {
     } catch { assertionFailure(error.localizedDescription) }
     return store
   }()
+
+  private static func performance(_ today: String) throws -> History {
+    var state = History()
+    let bench = Exercise(name: "Bench press", plannedSets: 3)
+    let routine = Routine(
+      name: "Push day",
+      exercises: [
+        bench, Exercise(name: "Incline dumbbell press"), Exercise(name: "Shoulder press"),
+      ])
+    func train(_ action: Training.Action, _ day: String) throws {
+      try state.apply(.train(action, expected: state.training.revision), today: day)
+    }
+    try train(.save(routine), today)
+    for (index, load) in [50, 55, 55, 60, 57, 62, 65, 62, 67, 70].enumerated() {
+      let day = Day.shift(today, -7 * (10 - index))
+      try train(.start(routine.id), day)
+      for (n, set) in state.training.active!.rows[0].sets.enumerated() {
+        try train(
+          .sets(bench.id, .weight(set.id, Decimal(load + (n == 0 ? -5 : n == 1 ? 0 : 5)))), day)
+        try train(.sets(bench.id, .reps(set.id, 10 - n * 2)), day)
+        if n < 2 { try train(.sets(bench.id, .toggle(set.id)), day) }
+      }
+      try train(.toggle(bench.id), day)
+      try state.apply(
+        .finish(expected: state.training.revision, confirmPartial: true), today: day)
+    }
+    return state
+  }
 }
 #endif
