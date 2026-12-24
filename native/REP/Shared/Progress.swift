@@ -61,7 +61,7 @@ struct History: Codable, Equatable {
     case version, revision, sessions, targets, evolution, achievements, training
   }
   static let defaultGoal = 4
-  let version = 3
+  let version = 4
   private(set) var training = Training()
   var revision = 0
   private(set) var sessions: [WorkoutSession] = []
@@ -171,13 +171,13 @@ extension History {
     switch version {
     case 1 where !values.contains(.sessions):
       sessions = try legacy.decode([String].self, forKey: .days).map(WorkoutSession.legacy)
-    case 2, 3:
+    case 2, 3, 4:
       guard !legacy.contains(.days) else { throw TrackerError.invalid }
-      if version == 3 { training = try values.decode(Training.self, forKey: .training) }
+      if version >= 3 { training = try values.decode(Training.self, forKey: .training) }
       sessions = try values.decode([WorkoutSession].self, forKey: .sessions)
     default: throw TrackerError.invalid
     }
-    guard version == 3 || (!values.contains(.training) && sessions.allSatisfy({ $0.runs == nil }))
+    guard version >= 3 || (!values.contains(.training) && sessions.allSatisfy({ $0.runs == nil }))
     else { throw TrackerError.invalid }
     revision = try values.decode(Int.self, forKey: .revision)
     targets = try values.decode([String: Int].self, forKey: .targets)

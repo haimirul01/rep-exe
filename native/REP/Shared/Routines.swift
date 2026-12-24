@@ -3,6 +3,12 @@ import Foundation
 struct Exercise: Identifiable, Codable, Equatable {
   var id = UUID()
   var name: String
+  var plannedSets: Int?
+  static let planRange = 1...20
+  var valid: Bool {
+    !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && (plannedSets.map { Self.planRange.contains($0) } ?? true)
+  }
 }
 
 struct Routine: Identifiable, Codable, Equatable {
@@ -18,7 +24,7 @@ struct Routine: Identifiable, Codable, Equatable {
   var valid: Bool {
     !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !exercises.isEmpty
       && Set(exercises.map(\.id)).count == exercises.count
-      && exercises.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+      && exercises.allSatisfy(\.valid)
   }
 }
 
@@ -28,6 +34,23 @@ struct WorkoutRun: Identifiable, Codable, Equatable {
     let exercise: Exercise
     var id: UUID { exercise.id }
     var completed = false
+    var sets: [WorkoutSet]
+
+    init(exercise: Exercise) {
+      self.exercise = exercise
+      sets = (0..<(exercise.plannedSets ?? 0)).map { _ in WorkoutSet() }
+    }
+
+    init(from decoder: Decoder) throws {
+      let values = try decoder.container(keyedBy: CodingKeys.self)
+      exercise = try values.decode(Exercise.self, forKey: .exercise)
+      completed = try values.decode(Bool.self, forKey: .completed)
+      sets = try values.decodeIfPresent([WorkoutSet].self, forKey: .sets) ?? []
+    }
+
+    var valid: Bool {
+      exercise.valid && Set(sets.map(\.id)).count == sets.count && sets.allSatisfy(\.valid)
+    }
   }
   let id: UUID
   let routine: Routine
@@ -45,19 +68,21 @@ struct WorkoutRun: Identifiable, Codable, Equatable {
 
   var valid: Bool {
     routine.valid && Day.parse(startedDay) != nil && Set(rows.map(\.id)).count == rows.count
-      && rows.allSatisfy {
-        !$0.exercise.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      }
+      && rows.allSatisfy(\.valid)
   }
 }
 
 struct Training: Codable, Equatable {
   // Checklist writes must not invalidate a widget's attendance revision.
+  private var preferredUnit: WeightUnit?
+  var unit: WeightUnit { preferredUnit ?? .kg }
   private(set) var revision: UUID?
   private(set) var routines: [Routine] = []
   private(set) var active: WorkoutRun?
 
   enum Action {
+    case unit(WeightUnit)
+    case sets(UUID, WorkoutSet.Edit)
     case save(Routine)
     case delete(UUID)
     case start(UUID)
@@ -69,6 +94,12 @@ struct Training: Codable, Equatable {
 
   mutating func apply(_ action: Action, day: String) throws {
     switch action {
+    case .unit(let value): preferredUnit = value
+    case .sets(let id, let edit):
+      guard let i = active?.rows.firstIndex(where: { $0.id == id }) else {
+        throw TrackerError.stale
+      }
+      try active?.rows[i].editSets(edit)
     case .save(let routine):
       guard routine.valid else { throw TrackerError.invalid }
       if let index = routines.firstIndex(where: { $0.id == routine.id }) {
@@ -93,7 +124,7 @@ struct Training: Codable, Equatable {
       active?.rows[i].completed.toggle()
     case .add(let exercise):
       guard active != nil, active?.rows.contains(where: { $0.id == exercise.id }) == false,
-        !exercise.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        exercise.valid
       else { throw TrackerError.invalid }
       active?.rows.append(.init(exercise: exercise))
     case .remove(let id):

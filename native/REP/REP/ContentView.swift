@@ -44,7 +44,19 @@ struct ContentView: View {
           .sheet(item: $panel) { item in
             switch item {
             case .routines:
-              RoutineLibrary(history: history, stats: stats, save: save)
+              RoutineLibrary(history: history, stats: stats) { edit, revision in
+                // Rapid keystrokes can share a rendered view. Use the latest local token
+                // for this run only. Store still checks both revisions under the lock.
+                if case .train(.sets(let row, let mutation), _) = edit {
+                  guard let current = self.history?.training,
+                    current.active?.id == history.training.active?.id,
+                    current.unit == history.training.unit
+                  else { return }
+                  save(.train(.sets(row, mutation), expected: current.revision), revision: revision)
+                } else {
+                  save(edit, revision: revision)
+                }
+              }
             case .journal:
               WorkoutJournal(history: history, stats: stats, save: save)
             case .collection: CollectionView(dates: history.unlockDays(), stats: stats)

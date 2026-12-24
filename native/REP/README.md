@@ -14,6 +14,14 @@ Add the large REP.EXE widget using the Home Screen widget gallery. The button lo
 
 After a successful log in the app, the flame surges, the segmented bar fills and a floating award shows the XP earned. Weekly completion and level-ups appear together when they coincide. The landscape changes with the current flame stage.
 
+## Optional sets · V2.2c
+
+Choose kg or lb in the Routines header. In the routine editor, tap **+ Sets** beside an exercise to plan blank sets, or leave it unplanned. During a workout, use the chevron beside the exercise to [expand its sets](Screenshots/SetsExpanded.png). The exercise checkmark still works without any numbers.
+
+Enter the weight of one dumbbell for paired lifts. REP.EXE never doubles your load. Enter **0** for bodyweight or leave the weight blank if unknown. Use [Next and Done](Screenshots/SetEntry.png) during entry. **Copy last** adds an unchecked set with the previous values. Each set has its own checkmark. The [collapsed checklist](Screenshots/SetsCollapsed.png) counts checked sets.
+
+The [journal](Screenshots/SetHistory.png) retains values and checkmarks even on partial workouts. Units can be changed later. Performance details do not affect XP.
+
 ## Routines and active workouts · V2.2b
 
 Open [Routines](Screenshots/Routines.png) in the dashboard header. Choose **New routine**, name it and add your exercises. In the [editor](Screenshots/RoutineEditor.png), tap names to rename, drag the handles to reorder or use the minus controls to remove exercises. Save includes a final name still in the add field. Use the menu beside a routine to duplicate or delete it.
@@ -30,7 +38,7 @@ Tap **Last 12 weeks** on the dashboard or choose **Workout history** in the menu
 
 Select a day to [review the workout](Screenshots/WorkoutDetails.png) and the goal that applied that week. Tap **Add workout** or **Remove workout**, check the [date and XP change](Screenshots/Correction.png), then confirm or cancel. Past corrections update progression silently. Today's entry uses normal logging and undo. Future days are unavailable.
 
-Both native targets read versions 1–3 and save version 3 on the next write. Older native builds cannot read the upgraded file. See [session storage and migration](JOURNAL.md) for details and the planned extension points.
+Both native targets read versions 1–4 and save version 4 on the next write. Older native builds cannot read the upgraded file. See [session storage and migration](JOURNAL.md) for details and the planned extension points.
 
 ## Achievements
 
@@ -52,7 +60,7 @@ To preview the 12-week unlock in a Debug simulator build, launch with **both** `
 
 1. Before changing goals or logging in the native app, run [Tools/Export.js](Tools/Export.js) as a separate script in Scriptable. Save the exported JSON in Files.
 2. Open the native app and select **… → Import Scriptable JSON**. Review the workout and target counts and confirm. There is no ongoing sync.
-3. The importer accepts Scriptable version 1 histories and native version 2 or 3 histories. It checks unique workout dates, future entries and Monday goal keys. It refuses to replace existing workouts, goals, routines or an active session. Compare totals with Scriptable before retiring the original.
+3. The importer accepts Scriptable version 1 histories and native versions 2–4. It checks unique workout dates, future entries and Monday goal keys. It refuses to replace existing workouts, goals, routines or an active session. Compare totals with Scriptable before retiring the original.
 
 ## Install on a physical iPhone
 

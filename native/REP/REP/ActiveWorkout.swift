@@ -2,12 +2,15 @@ import SwiftUI
 
 struct ActiveWorkout: View {
   let run: WorkoutRun
+  let unit: WeightUnit
   let logged: Bool
   let today: String
   let change: (Training.Action) -> Void
   let library: () -> Void
   let finish: () -> Void
   @Environment(\.dismiss) private var dismiss
+  @FocusState private var field: SetField?
+  @State private var expanded: Set<UUID> = []
   @State private var addition = ""
   @State private var adding = false
   @State private var removing: WorkoutRun.Row?
@@ -61,13 +64,30 @@ struct ActiveWorkout: View {
                     Spacer()
                   }.frame(minHeight: 64).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(row.exercise.name)
-                  .accessibilityValue(row.completed ? "Completed" : "Incomplete")
+                  .accessibilityValue(
+                    (row.completed ? "Completed" : "Incomplete") + ", " + row.setSummary)
+                Button {
+                  field = nil
+                  if !expanded.insert(row.id).inserted { expanded.remove(row.id) }
+                } label: {
+                  HStack(spacing: 5) {
+                    Text(row.sets.isEmpty ? "Sets" : row.setSummary)
+                      .font(.caption.monospacedDigit().bold())
+                    Image(systemName: expanded.contains(row.id) ? "chevron.up" : "chevron.down")
+                      .font(.caption.bold())
+                  }.padding(.horizontal, 6).frame(minWidth: 44, minHeight: 50).contentShape(
+                    Rectangle())
+                }.accessibilityLabel("Sets for " + row.exercise.name)
+                  .accessibilityValue(expanded.contains(row.id) ? "Expanded" : "Collapsed")
                 Button {
                   removing = row
                 } label: {
                   Image(systemName: "minus.circle").frame(width: 44, height: 50).foregroundStyle(
                     Color.fog)
                 }.accessibilityLabel("Remove " + row.exercise.name)
+              }
+              if expanded.contains(row.id) {
+                SetTracker(row: row, unit: unit, focus: $field) { change(.sets(row.id, $0)) }
               }
             }
             Divider()
@@ -82,17 +102,31 @@ struct ActiveWorkout: View {
             .frame(maxWidth: .infinity, minHeight: 44)
         }.padding(.horizontal, 22).padding(.top, 18)
       }
-      VStack(spacing: 10) {
-        if logged || run.startedDay != today {
-          Text(logged ? "Already logged today · No extra XP" : "Counts toward today, \(today)")
-            .font(.footnote).foregroundStyle(Color.fog)
-        }
-        Button {
-          finishing = true
-        } label: {
-          Label("Finish workout", systemImage: "checkmark").primaryWorkoutAction()
-        }
-      }.padding(20)
+      .scrollDismissesKeyboard(.interactively)
+      if let field {
+        HStack {
+          Button("Next") {
+            let order = run.rows.filter { expanded.contains($0.id) }.flatMap { $0.sets }.flatMap {
+              [SetField.weight($0.id), .reps($0.id)]
+            }
+            self.field = order.drop(while: { $0 != field }).dropFirst().first
+          }.frame(minHeight: 44)
+          Spacer()
+          Button("Done") { self.field = nil }.bold().frame(minHeight: 44)
+        }.padding(.horizontal, 22)
+      } else {
+        VStack(spacing: 10) {
+          if logged || run.startedDay != today {
+            Text(logged ? "Already logged today · No extra XP" : "Counts toward today, \(today)")
+              .font(.footnote).foregroundStyle(Color.fog)
+          }
+          Button {
+            finishing = true
+          } label: {
+            Label("Finish workout", systemImage: "checkmark").primaryWorkoutAction()
+          }
+        }.padding(20)
+      }
     }
     .alert("Add exercise", isPresented: $adding) {
       TextField("Exercise name", text: $addition)
@@ -107,7 +141,10 @@ struct ActiveWorkout: View {
     .alert(item: $removing) { row in
       Alert(
         title: Text("Remove \(row.exercise.name)?"),
-        message: Text("Your saved routine stays unchanged."),
+        message: Text(
+          row.sets.isEmpty
+            ? "Your saved routine stays unchanged."
+            : "This removes the exercise and its sets from this workout."),
         primaryButton: .destructive(Text("Remove")) { change(.remove(row.id)) },
         secondaryButton: .cancel())
     }

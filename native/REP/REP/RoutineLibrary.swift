@@ -18,7 +18,7 @@ struct RoutineLibrary: View {
     Group {
       if let run = training.active, !showLibrary {
         ActiveWorkout(
-          run: run, logged: stats.logged, today: stats.today, change: change,
+          run: run, unit: training.unit, logged: stats.logged, today: stats.today, change: change,
           library: { showLibrary = true },
           finish: {
             save(
@@ -39,6 +39,19 @@ struct RoutineLibrary: View {
         }
         Text("Routines").font(.title.bold())
         Spacer()
+        Menu {
+          Picker(
+            "Weight unit", selection: Binding(get: { training.unit }, set: { change(.unit($0)) })
+          ) {
+            Text("Kilograms (kg)").tag(WeightUnit.kg)
+            Text("Pounds (lb)").tag(WeightUnit.lb)
+          }
+        } label: {
+          HStack(spacing: 4) {
+            Text(training.unit.rawValue).font(.subheadline.monospaced().bold())
+            Image(systemName: "chevron.down").font(.caption2)
+          }.frame(minWidth: 48, minHeight: 44)
+        }.accessibilityLabel("Weight unit").accessibilityValue(training.unit.rawValue)
         Button("Done") { dismiss() }.frame(minHeight: 44)
       }.padding(.horizontal, 22).padding(.top, 18)
       ScrollView {
@@ -180,7 +193,19 @@ private struct RoutineEditor: View {
         }.listRowBackground(Color.track.opacity(0.55))
         Section {
           ForEach($draft.exercises) { $exercise in
-            TextField("Exercise name", text: $exercise.name).frame(minHeight: 40)
+            HStack {
+              TextField("Exercise name", text: $exercise.name).frame(minHeight: 44)
+              Menu {
+                Button("No planned sets") { exercise.plannedSets = nil }
+                ForEach(Exercise.planRange, id: \.self) { count in
+                  Button(count == 1 ? "1 set" : "\(count) sets") { exercise.plannedSets = count }
+                }
+              } label: {
+                Text(exercise.plannedSets.map { $0 == 1 ? "1 set" : "\($0) sets" } ?? "+ Sets")
+                  .font(.subheadline.monospacedDigit()).frame(minWidth: 56, minHeight: 44)
+              }.buttonStyle(.borderless).accessibilityLabel("Planned sets for " + exercise.name)
+                .accessibilityValue(exercise.plannedSets.map(String.init) ?? "None")
+            }
           }.onDelete { draft.exercises.remove(atOffsets: $0) }
             .onMove { draft.exercises.move(fromOffsets: $0, toOffset: $1) }
         } header: {

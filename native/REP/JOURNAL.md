@@ -1,4 +1,4 @@
-# Workout journal and routines · V2.2b
+# Workout journal and routines · V2.2c
 
 ## One shared history
 
@@ -6,11 +6,11 @@ The app and widget still use the App Group's history.json, stable lock file and 
 
 ## Attendance migration
 
-Version 1 stores an array of calendar keys in days. Both native targets decode each key into a session with deterministic identity (legacy-YYYY-MM-DD), so separate reads agree before any write. Reading alone leaves the original file untouched. Version 2 replaced days with sessions. The next successful mutation now writes version 3, preserving existing session IDs. New sessions receive UUID strings. A removal followed by an addition creates a new identity. The stored revision, effective Monday targets, flame state and achievement state survive migration.
+Version 1 stores an array of calendar keys in days. Both native targets decode each key into a session with deterministic identity (legacy-YYYY-MM-DD), so separate reads agree before any write. Reading alone leaves the original file untouched. Version 2 replaced days with sessions. The next successful mutation now writes version 4, preserving existing session IDs. New sessions receive UUID strings. A removal followed by an addition creates a new identity. The stored revision, effective Monday targets, flame state and achievement state survive migration.
 
 Only sessions are persisted as attendance. History.days projects their dates for the existing progression engine. The decoder rejects mixed formats, unknown versions, duplicate identities, duplicate dates and invalid calendar keys. Existing dates remain fixed during travel. Future additions and imports are blocked using local today, without making a saved file unreadable after a timezone change. A scheduled goal may still start next Monday.
 
-The Scriptable export tool continues to produce version 1. Import accepts that shape into an empty native history, preserving the workouts and goals, using a local revision and suppressing past celebrations. The native version 3 file is not a downgrade format for older apps or Scriptable. Keep an original export before testing a downgrade. There is no new export interface.
+The Scriptable export tool continues to produce version 1. Import accepts that shape into an empty native history, preserving the workouts and goals, using a local revision and suppressing past celebrations. The native version 4 file is not a downgrade format for older apps or Scriptable. Keep an original export before testing a downgrade. There is no new export interface.
 
 ## Corrections
 
@@ -28,9 +28,16 @@ Attendance counts on the local date when the user confirms **Finish**. A previou
 
 One-tap undo is limited to attendance without details. Removing a detailed day requires the journal's explicit deletion warning and the matching session ID and revision. An unrelated historical correction preserves all snapshots.
 
-## Extension points
+## Schema 4 · Optional performance data
 
-- **V2.2c** can extend WorkoutRun.Row with ordered sets with optional repetitions and weight plus a unit. Missing values should stay distinct from zero. Editing detail should advance the revision without adding a day or repeating rewards.
-- **V2.2d** can query by stable exercise ID and civil date, excluding the current session. Use saved snapshots for historical names and ordering. Attendance-only sessions have no performance data.
+Each Exercise can specify a plannedSets count from 1 through 20. A new run creates that many distinct, empty WorkoutSet rows. The actual ordered array belongs to WorkoutRun.Row. Adding or removing sets never edits the plan. A version 3 checklist decodes with no planned count or recorded sets. Restoring a run reads the actual array, even if all planned sets were removed. Both the app and widget write version 4 so that older writers reject unfamiliar records instead of dropping set data.
 
-Add future fields to the shared codec in both targets together. Bump the schema before persisting detail that an older writer could discard. Tests should verify a widget edit preserves all unrelated session details.
+Each set has a UUID, optional decimal kilograms, optional integer reps and an independent completion flag. Copy last creates a new UUID with the same values and a cleared flag. The exercise checkbox never changes its sets. The exercise flag still drives checklist progress and the partial finish prompt. Finishing retains all rows, including incomplete ones and rows belonging to skipped exercises.
+
+Training stores the display preference, defaulting to kg. The pound factor is exactly 0.45359237 kg. Input accepts a decimal point or comma with up to three fractional digits, without grouping or signs. Kilograms are stored as Decimal and only the displayed conversion is rounded. Zero is a recorded load. A blank field clears the value. Repetitions are nonnegative whole numbers. The entered weight is never multiplied for paired equipment.
+
+Valid numeric edits, set mutations and unit changes use the locked training transaction. They rotate the training revision without changing attendance or scheduling rewards. Unfinished input formatting is transient. The journal uses the same unit preference as the checklist.
+
+## Extension point
+
+V2.2d can query completed snapshots by stable exercise ID and civil date, excluding the current run. Use the recorded order and canonical loads. A missing value indicates no measurement.

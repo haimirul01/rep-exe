@@ -206,6 +206,7 @@ struct WorkoutJournal: View {
             )
             .font(.subheadline).foregroundStyle(row.completed ? Color.ice : Color.fog)
             .accessibilityLabel(row.exercise.name + (row.completed ? ", completed" : ", skipped"))
+            RecordedSets(sets: row.sets, unit: history.training.unit)
           }
         }.padding(.vertical, 6)
       }
