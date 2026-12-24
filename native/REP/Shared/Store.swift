@@ -68,7 +68,7 @@ struct Store {
     let url = folder.appendingPathComponent("history.json")
     var state: History
     do {
-      state = try JSONDecoder().decode(History.self, from: Data(contentsOf: url)).checked()
+      state = try JSONDecoder().decode(History.self, from: Data(contentsOf: url))
     } catch CocoaError.fileReadNoSuchFile {
       state = History()
     }

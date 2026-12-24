@@ -55,16 +55,27 @@ enum TrackerError: LocalizedError {
 }
 
 struct History: Codable, Equatable {
+  enum CodingKeys: String, CodingKey {
+    case version, revision, sessions, targets, evolution, achievements
+  }
   static let defaultGoal = 4
-  var version = 1
+  let version = 2
   var revision = 0
-  var days: [String] = []
+  private(set) var sessions: [WorkoutSession] = []
+  var days: [String] { sessions.map(\.day) }
   var targets: [String: Int] = [:]
   var evolution: EvolutionState?
   var achievements: AchievementRecord?
 
+  init(days: [String] = [], targets: [String: Int] = [:]) {
+    sessions = days.map(WorkoutSession.legacy)
+    self.targets = targets
+  }
+
   func checked() throws -> Self {
-    guard version == 1, (0...9_007_199_254_740_991).contains(revision),
+    let days = self.days
+    guard Set(sessions.map(\.id)).count == sessions.count,
+      sessions.allSatisfy({ !$0.id.isEmpty }), (0...9_007_199_254_740_991).contains(revision),
       Set(days).count == days.count, days.allSatisfy({ Day.parse($0) != nil }),
       targets.allSatisfy({
         Day.parse($0.key) != nil && Day.monday($0.key) == $0.key && (1...7).contains($0.value)
@@ -79,6 +90,7 @@ struct History: Codable, Equatable {
 
   enum Edit {
     case workout(Bool)
+    case correction(day: String, add: Bool)
     case goal(Int)
     case restore(History)
   }
@@ -87,8 +99,10 @@ struct History: Codable, Equatable {
     guard Day.parse(today) != nil else { throw TrackerError.invalid }
     switch edit {
     case .workout(let add):
-      guard days.contains(today) != add else { return }
-      if add { days.append(today) } else { days.removeAll { $0 == today } }
+      guard updateAttendance(today, add: add) else { return }
+    case .correction(let day, let add):
+      guard Day.parse(day) != nil, day < today else { throw TrackerError.invalid }
+      guard updateAttendance(day, add: add) else { return }
     case .goal(let value):
       guard (1...7).contains(value) else { throw TrackerError.invalid }
       let week = Day.monday(today)
@@ -97,11 +111,44 @@ struct History: Codable, Equatable {
       targets[Stats(self, today).complete ? next : week] = value
     case .restore(let history):
       guard days.isEmpty && targets.isEmpty else { throw TrackerError.nonempty }
+      guard history.days.allSatisfy({ $0 <= today }) else { throw TrackerError.invalid }
       let prior = revision
       self = try history.checked()
       revision = prior
     }
     revision += 1
+  }
+
+  private mutating func updateAttendance(_ day: String, add: Bool) -> Bool {
+    guard sessions.contains(where: { $0.day == day }) != add else { return false }
+    if add {
+      sessions.append(WorkoutSession(day: day))
+    } else {
+      sessions.removeAll { $0.day == day }
+    }
+    return true
+  }
+}
+
+extension History {
+  private enum LegacyKeys: String, CodingKey { case days }
+
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+    let version = try values.decode(Int.self, forKey: .version)
+    switch version {
+    case 1 where !values.contains(.sessions):
+      sessions = try legacy.decode([String].self, forKey: .days).map(WorkoutSession.legacy)
+    case 2 where !legacy.contains(.days):
+      sessions = try values.decode([WorkoutSession].self, forKey: .sessions)
+    default: throw TrackerError.invalid
+    }
+    revision = try values.decode(Int.self, forKey: .revision)
+    targets = try values.decode([String: Int].self, forKey: .targets)
+    evolution = try values.decodeIfPresent(EvolutionState.self, forKey: .evolution)
+    achievements = try values.decodeIfPresent(AchievementRecord.self, forKey: .achievements)
+    _ = try checked()
   }
 }
 

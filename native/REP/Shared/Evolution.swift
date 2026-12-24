@@ -43,6 +43,29 @@ extension History {
     trackAchievements(before: before, after: after, day: day)
     var state = previous.evolution ?? EvolutionState(presented: Flame.at(before.best).rawValue)
     if state.eligible(after) == nil { state.clear() }
+    if case .correction(let changedDay, _) = edit {
+      // Keep eligible queued widget events, silently acknowledge only new awards.
+      if var record = achievements {
+        for item in Achievement.allCases {
+          if item.earned(after) && !item.earned(before) {
+            record.pending.removeAll { $0 == item }
+            if !record.seen.contains(item) { record.seen.append(item) }
+          }
+          // Re-derive affected dates from attendance where reliable.
+          if let date = record.dates[String(item.id)], date >= changedDay {
+            record.dates[String(item.id)] = nil
+          }
+        }
+        achievements = record
+      }
+      let peak = Flame.at(after.best)
+      if peak.rawValue > Flame.at(before.best).rawValue {
+        state.presented = max(state.presented, peak.rawValue)
+        state.clear()
+      }
+      evolution = state
+      return
+    }
     if after.flame.rawValue > before.flame.rawValue && after.flame.rawValue > state.presented {
       state.pending = after.flame.rawValue
       state.earnedWeek = Day.monday(day)

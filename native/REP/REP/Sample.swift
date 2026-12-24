@@ -14,21 +14,22 @@ enum Sample {
         try store.commit(.goal(1), day: today, revision: 0)
         return store
       }
-      var history = History()
+      var days: [String] = []
+      var targets: [String: Int] = [:]
       let evolving = ProcessInfo.processInfo.arguments.contains("-evolutionDemo")
       for i in 1...(evolving ? 11 : 12) {
         for offset in [0, 2, 4, 6] {
-          history.days.append(Day.shift(week, -7 * i + (offset + i) % 7))
+          days.append(Day.shift(week, -7 * i + (offset + i) % 7))
         }
       }
       if evolving {
-        history.targets[week] = 1
-        history.days.append(Day.shift(week, -5))
+        targets[week] = 1
+        days.append(Day.shift(week, -5))
       }
       for offset in [0, 2] where !evolving && Day.shift(week, offset) < today {
-        history.days.append(Day.shift(week, offset))
+        days.append(Day.shift(week, offset))
       }
-      try store.commit(.restore(history), day: today, revision: 0)
+      try store.commit(.restore(History(days: days, targets: targets)), day: today, revision: 0)
     } catch { assertionFailure(error.localizedDescription) }
     return store
   }()

@@ -31,7 +31,7 @@ struct ContentView: View {
     return Store()
   }()
   enum Panel: String, Identifiable {
-    case goal, collection, widget
+    case goal, collection, widget, journal
     var id: String { rawValue }
   }
 
@@ -43,6 +43,8 @@ struct ContentView: View {
         dashboard(stats, history.revision)
           .sheet(item: $panel) { item in
             switch item {
+            case .journal:
+              WorkoutJournal(history: history, stats: stats, save: save)
             case .collection: CollectionView(dates: history.unlockDays(), stats: stats)
             case .goal:
               GoalView(stats: stats) { value in
@@ -122,7 +124,7 @@ struct ContentView: View {
         let url = try result.get()
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        candidate = try JSONDecoder().decode(History.self, from: Data(contentsOf: url)).checked()
+        candidate = try JSONDecoder().decode(History.self, from: Data(contentsOf: url))
       } catch { issue = error.localizedDescription }
     }
     .alert(
@@ -148,7 +150,8 @@ struct ContentView: View {
   // that interval cancels the pending milestone in the shared store.
   private var readyRevision: Int? {
     guard phase == .active, feedback == nil, panel == nil, evolution == nil,
-      let history, history.evolution?.pending != nil || history.achievements?.pending.isEmpty == false
+      let history,
+      history.evolution?.pending != nil || history.achievements?.pending.isEmpty == false
     else { return nil }
     return history.revision
   }
@@ -178,6 +181,7 @@ struct ContentView: View {
       }
       WidgetCenter.shared.reloadTimelines(ofKind: "REPFlame")
     } catch {
+      panel = nil
       refresh()
       issue = error.localizedDescription
     }
@@ -191,6 +195,7 @@ struct ContentView: View {
             Wordmark()
             Spacer()
             Menu {
+              Button("Workout history", systemImage: "calendar") { panel = .journal }
               Button("Weekly goal", systemImage: "target") { panel = .goal }
               Button("Flames & achievements", systemImage: "trophy") { panel = .collection }
               Button("Widget preview", systemImage: "square.grid.2x2") { panel = .widget }
@@ -293,17 +298,25 @@ struct ContentView: View {
                 }
               }
             }.buttonStyle(.plain)
-            VStack(spacing: 12) {
-              HStack {
-                Text("Last 12 weeks").font(.headline)
-                Spacer()
-                Text(s.total == 1 ? "1 all-time workout" : "\(s.total) all-time workouts").font(
-                  .caption.monospacedDigit()
-                ).foregroundStyle(
-                  Color.fog)
-              }
-              ActivityGrid(stats: s).frame(height: 104)
-            }
+            Button {
+              panel = .journal
+            } label: {
+              VStack(spacing: 12) {
+                HStack {
+                  Text("Last 12 weeks").font(.headline)
+                  Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.fog)
+                  Spacer()
+                  Text(s.total == 1 ? "1 all-time workout" : "\(s.total) all-time workouts").font(
+                    .caption.monospacedDigit()
+                  ).foregroundStyle(
+                    Color.fog)
+                }
+                ActivityGrid(stats: s).frame(height: 104)
+              }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Workout history")
+              .accessibilityValue("\(s.total) lifetime workouts")
+              .accessibilityHint("Opens the monthly calendar")
+              .accessibilityIdentifier("journal")
             Button {
               panel = .collection
             } label: {

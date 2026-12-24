@@ -14,6 +14,14 @@ Add the large REP.EXE widget using the Home Screen widget gallery. The button lo
 
 After a successful log in the app, the flame surges, the segmented bar fills and a floating award shows the XP earned. Weekly completion and level-ups appear together when they coincide. The landscape changes with the current flame stage.
 
+## Workout journal · V2.2a
+
+Tap **Last 12 weeks** on the dashboard or choose **Workout history** in the menu. The [monthly calendar](Screenshots/Journal.png) starts on Monday. Filled squares mark workouts, an underline marks today and an outline marks your selection. Use the arrows to browse months or **Today** to return. The counters show the selected month's workouts, lifetime attendance and your longest run of successful weeks.
+
+Select a day to [review the workout](Screenshots/WorkoutDetails.png) and the goal that applied that week. Tap **Add workout** or **Remove workout**, check the [date and XP change](Screenshots/Correction.png), then confirm or cancel. Past corrections update progression silently. Today's entry uses normal logging and undo. Future days are unavailable.
+
+Both native targets read version 1 histories and save version 2 on the next write. Older native builds cannot read the upgraded file. See [session storage and migration](JOURNAL.md) for details and the planned extension points.
+
 ## Achievements
 
 Tap the flame to see the [collection](Screenshots/Collection.png), then select a collectible to [inspect its artwork](Screenshots/AchievementDetail.png). Locked items show progress. For older or imported records, attendance dates come from sorted workouts. Goal, streak and level dates are omitted when earlier goal edits make the exact unlock day uncertain. New unlocks save their local date alongside the workout or goal edit.
@@ -34,7 +42,7 @@ To preview the 12-week unlock in a Debug simulator build, launch with **both** `
 
 1. Before changing goals or logging in the native app, run [Tools/Export.js](Tools/Export.js) as a separate script in Scriptable. Save the exported JSON in Files.
 2. Open the native app and select **… → Import Scriptable JSON**. Review the workout and target counts and confirm. There is no ongoing sync.
-3. The import checks schema version 1, unique dates and Monday goal keys. It refuses to replace existing workout or goal history. Compare totals with Scriptable before retiring the original.
+3. The importer accepts Scriptable version 1 histories and native version 2 histories. It checks unique workout dates, future entries and Monday goal keys. It refuses to replace existing workout or goal history. Compare totals with Scriptable before retiring the original.
 
 ## Install on a physical iPhone
 

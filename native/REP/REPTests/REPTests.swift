@@ -26,7 +26,10 @@ final class REPTests: XCTestCase {
         try state.apply(
           action == "target" ? .goal(f.value!) : .workout(action == "log"), today: f.day)
       }
-      XCTAssertEqual(state, f.after, f.day)
+      // JavaScript exports attendance only, without native session identities.
+      XCTAssertEqual(state.days, f.after.days, f.day)
+      XCTAssertEqual(state.targets, f.after.targets, f.day)
+      XCTAssertEqual(state.revision, f.after.revision, f.day)
       let s = Stats(state, f.day)
       XCTAssertEqual(
         [s.xp, s.level, s.intoLevel, s.total, s.streak, s.best, s.count, s.target, s.nextTarget],
