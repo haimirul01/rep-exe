@@ -22,3 +22,24 @@ build/
 # Node tooling. Keep the distributable Scriptable script under dist/.
 node_modules/
 npm-debug.log*
+
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+Secrets.xcconfig
+*.secret.xcconfig
+*.p8
+*.pem
+*.key
+*.pfx
+*.cer
+*.keychain
+*.keychain-db
+
+# Personal workout data and repository backups
+history.json
+REP-history*.json
+rep-exe-0.json
+rep-exe-1.json
+*.bundle

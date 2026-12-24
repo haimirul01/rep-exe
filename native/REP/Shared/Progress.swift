@@ -55,10 +55,13 @@ enum TrackerError: LocalizedError {
 }
 
 struct History: Codable, Equatable {
+  static let defaultGoal = 4
   var version = 1
   var revision = 0
   var days: [String] = []
   var targets: [String: Int] = [:]
+  var evolution: EvolutionState?
+  var achievements: AchievementRecord?
 
   func checked() throws -> Self {
     guard version == 1, (0...9_007_199_254_740_991).contains(revision),
@@ -71,7 +74,7 @@ struct History: Codable, Equatable {
   }
 
   func target(_ week: String) -> Int {
-    targets.keys.filter { $0 <= week }.max().flatMap { targets[$0] } ?? 4
+    targets.keys.filter { $0 <= week }.max().flatMap { targets[$0] } ?? Self.defaultGoal
   }
 
   enum Edit {
@@ -108,21 +111,16 @@ struct Stats {
   let logged: Bool
   let heatmap: [[String]]
   var intoLevel: Int { xp % 500 }
-  var level: Int { 1 + xp / 500 }
+  static func experience(workouts: Int, wins: Int) -> Int { workouts * 100 + wins * 200 }
+  static func level(for xp: Int) -> Int { 1 + xp / 500 }
+  var level: Int { Self.level(for: xp) }
   var complete: Bool { count >= target }
   var flame: Flame { .at(streak) }
   var rank: String {
     let tier = [3, 6, 10, 20, 35, 50].filter { level >= $0 }.count
     return ["Recruit", "Scout", "Ranger", "Knight", "Vanguard", "Guardian", "Legend"][tier]
   }
-  static let names = [
-    "First rep", "On target", "Momentum", "Quarter century", "Knightfall", "Centurion",
-  ]
-  static let goals = [
-    "Log one workout", "Meet a weekly goal", "Meet 4 goals in a row", "Log 25 workouts",
-    "Reach level 10", "Log 100 workouts",
-  ]
-  var badges: [Bool] { [total >= 1, wins >= 1, best >= 4, total >= 25, level >= 10, total >= 100] }
+  var badges: [Bool] { Achievement.allCases.map { $0.earned(self) } }
 
   init(_ history: History, _ today: String = Day.key()) {
     self.today = today
@@ -145,7 +143,7 @@ struct Stats {
     wins = won.count
     total = days.count
     logged = days.contains(today)
-    xp = total * 100 + wins * 200
+    xp = Self.experience(workouts: total, wins: wins)
     count = counts[week] ?? 0
     target = history.target(week)
     nextTarget = history.target(Day.shift(week, 7))

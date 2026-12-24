@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import REP
@@ -51,6 +52,73 @@ final class REPTests: XCTestCase {
     XCTAssertThrowsError(try History(days: ["2025-02-29"]).checked())
     XCTAssertThrowsError(try History(targets: ["2025-03-09": 4]).checked())
     XCTAssertThrowsError(try Store(folder: nil).read())
+  }
+
+  @MainActor
+  func testEnvironmentArtwork() throws {
+    let stages = Flame.allCases
+    let backgrounds = try stages.map { flame in
+      let name = flame == .ember ? "ridge" : "ridge\(flame.rawValue)"
+      let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "png"))
+      return try Data(contentsOf: url)
+    }
+    XCTAssertEqual(Set(backgrounds).count, stages.count)
+
+    // Use the same still as WidgetKit, rendered at the app's aspect ratio.
+    let sheet = VStack(spacing: 18) {
+      ForEach(0..<3) { row in
+        HStack(spacing: 20) {
+          ForEach(0..<2) { column in
+            let flame = stages[row * 2 + column]
+            VStack(spacing: 6) {
+              Landscape(flame: flame).frame(width: 410, height: 200)
+              Text(flame.name.uppercased()).tracking(2)
+                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.ice)
+            }
+          }
+        }
+      }
+    }.padding(20).background(Color.night)
+    let renderer = ImageRenderer(content: sheet)
+    renderer.scale = 2
+    let capture = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
+    capture.name = "Environments"
+    capture.lifetime = .keepAlways
+    add(capture)
+  }
+
+  func testWorkoutFeedback() throws {
+    let day = "2026-12-18"
+    func award(_ days: [String], target: Int = 4) throws -> WorkoutFeedback {
+      var history = History(days: days, targets: [Day.monday(day): target])
+      let before = Stats(history, day)
+      try history.apply(.workout(true), today: day)
+      let after = Stats(history, day)
+      XCTAssertNil(WorkoutFeedback(before: after, after: after, revision: 2))
+      XCTAssertNil(WorkoutFeedback(before: after, after: before, revision: 2))
+      let event = try XCTUnwrap(WorkoutFeedback(before: before, after: after, revision: 1))
+      XCTAssertEqual(event.bar(at: 0).value, before.intoLevel)
+      XCTAssertEqual(event.bar(at: 1).value, after.intoLevel)
+      return event
+    }
+    let ordinary = try award([])
+    XCTAssertEqual(ordinary.message, "+100 XP")
+    XCTAssertFalse(ordinary.milestone)
+    let goal = try award([], target: 1)
+    XCTAssertTrue(goal.goal)
+    XCTAssertNil(goal.newLevel)
+    let week = ["2026-12-14", "2026-12-15", "2026-12-16"]
+    let both = try award(week)
+    XCTAssertEqual(both.awarded, 300)
+    XCTAssertTrue(both.goal)
+    XCTAssertEqual(both.newLevel, 2)
+    XCTAssertEqual(both.bar(at: 0.5).value, 500)
+    XCTAssertTrue(both.bar(at: 0.9).advanced)
+    let level = try award(week + ["2026-12-17"], target: 6)
+    XCTAssertFalse(level.goal)
+    XCTAssertEqual(level.newLevel, 2)
+    XCTAssertEqual(level.bar(at: 0.45).value, 500)
   }
 
   func testAnimationAndReduceMotion() throws {

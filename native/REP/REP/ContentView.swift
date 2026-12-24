@@ -13,6 +13,9 @@ struct ContentView: View {
   @Environment(\.verticalSizeClass) private var verticalSize
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var unlocks: [Achievement] = []
+  @State private var feedback: WorkoutFeedback?
+  @State private var evolution: Flame?
   @State private var history: History?
   @State private var today = Day.key()
   @State private var issue: String?
@@ -40,7 +43,7 @@ struct ContentView: View {
         dashboard(stats, history.revision)
           .sheet(item: $panel) { item in
             switch item {
-            case .collection: CollectionView(stats: stats)
+            case .collection: CollectionView(dates: history.unlockDays(), stats: stats)
             case .goal:
               GoalView(stats: stats) { value in
                 panel = nil
@@ -66,13 +69,51 @@ struct ContentView: View {
         Button("Retry shared storage", action: refresh)
       }
     }
+    .fullScreenCover(item: $evolution) { stage in
+      EvolutionScene(stage: stage)
+    }
     .preferredColorScheme(.dark).tint(.ice)
     .onAppear(perform: refresh)
-    .onChange(of: phase) { if phase == .active { refresh() } }
+    .onChange(of: panel) { unlocks = [] }
+    .task(id: unlocks) {
+      guard !unlocks.isEmpty else { return }
+      do { try await Task.sleep(for: .milliseconds(2250)) } catch { return }
+      unlocks = []
+    }
+    .sensoryFeedback(.success, trigger: unlocks) { _, items in !items.isEmpty }
+    .onChange(of: phase) {
+      unlocks = []
+      feedback = nil
+      if phase == .background { evolution = nil }
+      if phase == .active { refresh() }
+    }
+    .task(id: readyRevision) {
+      guard let revision = readyRevision else { return }
+      do {
+        if let stage = try store.claimEvolution(revision: revision, day: today) {
+          evolution = stage
+        } else {
+          unlocks = try store.claimAchievements(revision: revision, day: today)
+        }
+        history = try store.read()
+      } catch TrackerError.stale {
+        refresh()
+      } catch { issue = error.localizedDescription }
+    }
+    .task(id: feedback?.id) {
+      guard let current = feedback else { return }
+      do { try await Task.sleep(for: .seconds(current.duration)) } catch { return }
+      if feedback?.id == current.id { feedback = nil }
+    }
+    .sensoryFeedback(trigger: feedback?.id) { _, id in
+      guard let id, let feedback, feedback.id == id else { return nil }
+      return feedback.milestone ? .success : .impact(weight: .light, intensity: 0.7)
+    }
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
     ) { _ in
       panel = nil
+      evolution = nil
       refresh()
       WidgetCenter.shared.reloadAllTimelines()
     }
@@ -103,16 +144,38 @@ struct ContentView: View {
     }
   }
 
+  // Wait for the existing XP announcement or a sheet to finish. An undo in
+  // that interval cancels the pending milestone in the shared store.
+  private var readyRevision: Int? {
+    guard phase == .active, feedback == nil, panel == nil, evolution == nil,
+      let history, history.evolution?.pending != nil || history.achievements?.pending.isEmpty == false
+    else { return nil }
+    return history.revision
+  }
+
   func refresh() {
+    feedback = nil
     do {
       today = Day.key()
       history = try store.read()
+      if let evolution, let history, Stats(history, today).streak < evolution.threshold {
+        self.evolution = nil
+      }
     } catch { issue = error.localizedDescription }
   }
 
   func save(_ edit: History.Edit, revision: Int) {
     do {
-      history = try store.commit(edit, day: today, revision: revision)
+      guard let previous = history, previous.revision == revision else { return }
+      let saved = try store.commit(edit, day: today, revision: revision)
+      guard saved.revision != revision else { return }
+      unlocks = []
+      history = saved
+      feedback = nil
+      if case .workout(true) = edit {
+        feedback = WorkoutFeedback(
+          before: Stats(previous, today), after: Stats(saved, today), revision: saved.revision)
+      }
       WidgetCenter.shared.reloadTimelines(ofKind: "REPFlame")
     } catch {
       refresh()
@@ -141,29 +204,33 @@ struct ContentView: View {
           Button {
             panel = .collection
           } label: {
+            // Keep the outgoing artwork through XP feedback and the cover transition.
+            let pending = evolution ?? history?.evolution?.eligible(s)
+            let displayed = pending?.predecessor ?? s.flame
             let compact = verticalSize == .compact
             let layout =
               compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
               Group {
                 if reduceMotion {
-                  Landscape(flame: s.flame)
+                  Landscape(flame: displayed)
                 } else {
                   TimelineView(
                     .animation(
-                      minimumInterval: FlameCycle.interval,
-                      paused: phase != .active || panel != nil)
+                      minimumInterval: feedback == nil ? FlameCycle.interval : 0.065,
+                      paused: phase != .active || panel != nil || evolution != nil)
                   ) { time in
+                    let surge = feedback?.surge(at: time.date) ?? 0
                     let index = FlameCycle.frame(
                       at: time.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
-                    Landscape(flame: s.flame, frame: index)
+                    Landscape(flame: displayed, frame: index, surge: surge)
                   }
                 }
               }.aspectRatio(2.05, contentMode: .fit)
                 .frame(maxWidth: compact ? 260 : .infinity)
               VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                  Text(s.flame.name.uppercased()).tracking(3)
+                  Text(displayed.name.uppercased()).tracking(3)
                   Image(systemName: "chevron.right").font(.caption2)
                 }.font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(
                   Color.ice)
@@ -175,7 +242,14 @@ struct ContentView: View {
             }
           }.buttonStyle(.plain)
           VStack(spacing: 22) {
-            XPBar(stats: s)
+            if let feedback, !reduceMotion {
+              TimelineView(.animation(minimumInterval: 1.0 / 25)) { tick in
+                let bar = feedback.bar(at: tick.date.timeIntervalSince(feedback.start))
+                XPBar(stats: bar.advanced ? s : feedback.before, progress: bar.value)
+              }
+            } else {
+              XPBar(stats: s)
+            }
             if s.total == 0 {
               Text("Log \(s.target) workout days this week to ignite your flame.")
                 .font(.subheadline).foregroundStyle(Color.fog).multilineTextAlignment(.center)
@@ -244,6 +318,16 @@ struct ContentView: View {
         }.frame(maxWidth: 600)
       }
       .clipped()
+      .overlay(alignment: .center) {
+        if !unlocks.isEmpty {
+          AchievementNotice(items: unlocks)
+        }
+      }
+      .overlay(alignment: .bottom) {
+        if let feedback {
+          AwardIndicator(feedback: feedback).id(feedback.id).padding(.bottom, 4)
+        }
+      }
       Button {
         save(.workout(!s.logged), revision: revision)
       } label: {
@@ -253,7 +337,7 @@ struct ContentView: View {
         .vertical, verticalSize == .compact ? 6 : 10
       )
       .frame(maxWidth: 600).background(Color.night)
-      .sensoryFeedback(.success, trigger: s.logged)
+
     }
   }
 }

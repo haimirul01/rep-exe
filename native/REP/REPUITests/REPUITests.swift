@@ -22,10 +22,15 @@ final class REPUITests: XCTestCase {
           .exists)
       capture("Dashboard")
       log.tap()
+      let award = app.staticTexts["workoutAward"]
+      XCTAssertTrue(award.waitForExistence(timeout: 1))
+      XCTAssertTrue(award.label.contains("+100 XP"))
+      capture("WorkoutFeedback")
       let undo = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Undo workout'"))
         .firstMatch
       XCTAssertTrue(undo.waitForExistence(timeout: 3))
       undo.tap()
+      XCTAssertFalse(award.exists)
       XCTAssertTrue(log.waitForExistence(timeout: 3))
       app.buttons["Options"].tap()
       app.buttons["Widget preview"].tap()
@@ -36,6 +41,10 @@ final class REPUITests: XCTestCase {
       app.buttons["Flames & achievements"].tap()
       XCTAssertTrue(app.staticTexts["Flame evolution"].waitForExistence(timeout: 4))
       capture("Collection")
+      app.buttons["First Rep, unlocked"].tap()
+      XCTAssertTrue(app.buttons["closeRelic"].waitForExistence(timeout: 3))
+      capture("Enlarged")
+      app.buttons["closeRelic"].tap()
       app.buttons["Done"].tap()
       XCUIDevice.shared.orientation = .landscapeLeft
       defer { XCUIDevice.shared.orientation = .portrait }
