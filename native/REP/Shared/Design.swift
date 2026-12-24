@@ -166,8 +166,13 @@ struct WorkoutLabel: View {
   var compact = false
   var body: some View {
     HStack(spacing: 8) {
-      Image(systemName: stats.logged ? "arrow.uturn.backward" : "plus")
-      Text(stats.logged ? "Undo workout" : "Log workout")
+      Image(
+        systemName: stats.detailed
+          ? "checkmark.circle.fill" : stats.logged ? "arrow.uturn.backward" : "plus")
+      Text(
+        stats.detailed
+          ? (compact ? "Workout saved" : "View workout")
+          : stats.logged ? "Undo workout" : "Log workout")
       Spacer()
       Text(stats.logged ? "Logged today" : stats.count + 1 == stats.target ? "+300 XP" : "+100 XP")
         .font(.system(size: 12, weight: .bold, design: .monospaced))

@@ -32,7 +32,7 @@ final class JournalTests: XCTestCase {
     XCTAssertEqual(changed.unlockDays()[.firstRep], "2024-12-31")
     let json = try XCTUnwrap(
       JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-    XCTAssertEqual(json["version"] as? Int, 2)
+    XCTAssertEqual(json["version"] as? Int, 3)
     XCTAssertNil(json["days"])
     XCTAssertThrowsError(try widget.commit(.workout(true), day: today, revision: 8))
     let logged = try widget.commit(.workout(true), day: today, revision: 9)
@@ -54,7 +54,7 @@ final class JournalTests: XCTestCase {
     XCTAssertEqual(
       try JSONDecoder().decode(History.self, from: JSONEncoder().encode(history)), history)
     for json in [
-      #"{"version":3,"revision":1,"sessions":[],"targets":{}}"#,
+      #"{"version":4,"revision":1,"sessions":[],"targets":{}}"#,
       #"{"version":1,"revision":1,"days":["2024-02-29","2024-02-29"],"targets":{}}"#,
       #"{"version":2,"revision":1,"sessions":[{"id":"x","day":"2024-02-28"},{"id":"x","day":"2024-02-29"}],"targets":{}}"#,
       #"{"version":2,"revision":1,"sessions":[],"days":["2024-02-29"],"targets":{}}"#,

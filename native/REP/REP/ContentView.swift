@@ -31,7 +31,7 @@ struct ContentView: View {
     return Store()
   }()
   enum Panel: String, Identifiable {
-    case goal, collection, widget, journal
+    case goal, collection, widget, journal, routines
     var id: String { rawValue }
   }
 
@@ -43,6 +43,8 @@ struct ContentView: View {
         dashboard(stats, history.revision)
           .sheet(item: $panel) { item in
             switch item {
+            case .routines:
+              RoutineLibrary(history: history, stats: stats, save: save)
             case .journal:
               WorkoutJournal(history: history, stats: stats, save: save)
             case .collection: CollectionView(dates: history.unlockDays(), stats: stats)
@@ -171,13 +173,20 @@ struct ContentView: View {
     do {
       guard let previous = history, previous.revision == revision else { return }
       let saved = try store.commit(edit, day: today, revision: revision)
+      if case .train = edit {
+        history = saved
+        return
+      }
       guard saved.revision != revision else { return }
       unlocks = []
       history = saved
       feedback = nil
-      if case .workout(true) = edit {
+      if case .finish = edit { panel = nil }
+      switch edit {
+      case .workout(true), .finish:
         feedback = WorkoutFeedback(
           before: Stats(previous, today), after: Stats(saved, today), revision: saved.revision)
+      default: break
       }
       WidgetCenter.shared.reloadTimelines(ofKind: "REPFlame")
     } catch {
@@ -194,6 +203,12 @@ struct ContentView: View {
           HStack {
             Wordmark()
             Spacer()
+            Button {
+              panel = .routines
+            } label: {
+              Label("Routines", systemImage: "checklist").font(.subheadline.bold()).frame(
+                minHeight: 44)
+            }.accessibilityIdentifier("routines")
             Menu {
               Button("Workout history", systemImage: "calendar") { panel = .journal }
               Button("Weekly goal", systemImage: "target") { panel = .goal }
@@ -342,9 +357,23 @@ struct ContentView: View {
         }
       }
       Button {
-        save(.workout(!s.logged), revision: revision)
+        if history?.training.active != nil {
+          panel = .routines
+        } else if s.detailed {
+          panel = .journal
+        } else {
+          save(.workout(!s.logged), revision: revision)
+        }
       } label: {
-        WorkoutLabel(stats: s)
+        if let active = history?.training.active {
+          HStack {
+            Label("Resume workout", systemImage: "play.fill")
+            Spacer()
+            Text("\(active.completed)/\(active.rows.count)").monospacedDigit()
+          }.primaryWorkoutAction()
+        } else {
+          WorkoutLabel(stats: s)
+        }
       }
       .buttonStyle(.plain).padding(.horizontal, 22).padding(
         .vertical, verticalSize == .compact ? 6 : 10

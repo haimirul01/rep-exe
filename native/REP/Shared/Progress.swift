@@ -43,23 +43,26 @@ enum Flame: Int, CaseIterable {
 }
 
 enum TrackerError: LocalizedError {
-  case unavailable, invalid, stale, nonempty
+  case unavailable, invalid, stale, nonempty, protectedSession
   var errorDescription: String? {
     switch self {
     case .unavailable: return "Shared storage unavailable. Check the App Group on both targets."
     case .invalid: return "Invalid REP.EXE history. Check the version, dates and weekly goals."
     case .stale: return "The day or your progress changed. Try again."
-    case .nonempty: return "Import requires an empty history to protect your progress."
+    case .nonempty: return "Import requires empty history and no saved or active routines."
+    case .protectedSession:
+      return "Remove a saved checklist from Workout history after reviewing its details."
     }
   }
 }
 
 struct History: Codable, Equatable {
   enum CodingKeys: String, CodingKey {
-    case version, revision, sessions, targets, evolution, achievements
+    case version, revision, sessions, targets, evolution, achievements, training
   }
   static let defaultGoal = 4
-  let version = 2
+  let version = 3
+  private(set) var training = Training()
   var revision = 0
   private(set) var sessions: [WorkoutSession] = []
   var days: [String] { sessions.map(\.day) }
@@ -74,7 +77,9 @@ struct History: Codable, Equatable {
 
   func checked() throws -> Self {
     let days = self.days
-    guard Set(sessions.map(\.id)).count == sessions.count,
+    let runs = sessions.flatMap { $0.runs ?? [] } + [training.active].compactMap { $0 }
+    guard training.valid, runs.allSatisfy(\.valid), Set(runs.map(\.id)).count == runs.count,
+      Set(sessions.map(\.id)).count == sessions.count,
       sessions.allSatisfy({ !$0.id.isEmpty }), (0...9_007_199_254_740_991).contains(revision),
       Set(days).count == days.count, days.allSatisfy({ Day.parse($0) != nil }),
       targets.allSatisfy({
@@ -90,7 +95,9 @@ struct History: Codable, Equatable {
 
   enum Edit {
     case workout(Bool)
-    case correction(day: String, add: Bool)
+    case correction(day: String, add: Bool, deleting: String? = nil)
+    case train(Training.Action, expected: UUID?)
+    case finish(expected: UUID?, confirmPartial: Bool)
     case goal(Int)
     case restore(History)
   }
@@ -99,10 +106,26 @@ struct History: Codable, Equatable {
     guard Day.parse(today) != nil else { throw TrackerError.invalid }
     switch edit {
     case .workout(let add):
-      guard updateAttendance(today, add: add) else { return }
-    case .correction(let day, let add):
-      guard Day.parse(day) != nil, day < today else { throw TrackerError.invalid }
-      guard updateAttendance(day, add: add) else { return }
+      guard try updateAttendance(today, add: add) else { return }
+    case .correction(let day, let add, let deleting):
+      guard Day.parse(day) != nil, day < today || (day == today && deleting != nil && !add)
+      else { throw TrackerError.invalid }
+      guard try updateAttendance(day, add: add, deleting: deleting) else { return }
+    case .train(let action, let expected):
+      guard training.revision == expected else { throw TrackerError.stale }
+      try training.apply(action, day: today)
+      return
+    case .finish(let expected, let confirmed):
+      guard training.revision == expected, let run = training.active, !run.partial || confirmed
+      else { throw TrackerError.stale }
+      try training.apply(.discard, day: today)
+      if let index = sessions.firstIndex(where: { $0.day == today }) {
+        sessions[index].runs = (sessions[index].runs ?? []) + [run]
+      } else {
+        var session = WorkoutSession(day: today)
+        session.runs = [run]
+        sessions.append(session)
+      }
     case .goal(let value):
       guard (1...7).contains(value) else { throw TrackerError.invalid }
       let week = Day.monday(today)
@@ -110,7 +133,8 @@ struct History: Codable, Equatable {
       targets[next] = nil
       targets[Stats(self, today).complete ? next : week] = value
     case .restore(let history):
-      guard days.isEmpty && targets.isEmpty else { throw TrackerError.nonempty }
+      guard days.isEmpty && targets.isEmpty && training.routines.isEmpty && training.active == nil
+      else { throw TrackerError.nonempty }
       guard history.days.allSatisfy({ $0 <= today }) else { throw TrackerError.invalid }
       let prior = revision
       self = try history.checked()
@@ -119,11 +143,18 @@ struct History: Codable, Equatable {
     revision += 1
   }
 
-  private mutating func updateAttendance(_ day: String, add: Bool) -> Bool {
+  private mutating func updateAttendance(_ day: String, add: Bool, deleting: String? = nil) throws
+    -> Bool
+  {
     guard sessions.contains(where: { $0.day == day }) != add else { return false }
     if add {
       sessions.append(WorkoutSession(day: day))
     } else {
+      if let session = sessions.first(where: { $0.day == day }), session.runs?.isEmpty == false,
+        deleting != session.id
+      {
+        throw TrackerError.protectedSession
+      }
       sessions.removeAll { $0.day == day }
     }
     return true
@@ -140,10 +171,14 @@ extension History {
     switch version {
     case 1 where !values.contains(.sessions):
       sessions = try legacy.decode([String].self, forKey: .days).map(WorkoutSession.legacy)
-    case 2 where !legacy.contains(.days):
+    case 2, 3:
+      guard !legacy.contains(.days) else { throw TrackerError.invalid }
+      if version == 3 { training = try values.decode(Training.self, forKey: .training) }
       sessions = try values.decode([WorkoutSession].self, forKey: .sessions)
     default: throw TrackerError.invalid
     }
+    guard version == 3 || (!values.contains(.training) && sessions.allSatisfy({ $0.runs == nil }))
+    else { throw TrackerError.invalid }
     revision = try values.decode(Int.self, forKey: .revision)
     targets = try values.decode([String: Int].self, forKey: .targets)
     evolution = try values.decodeIfPresent(EvolutionState.self, forKey: .evolution)
@@ -156,6 +191,7 @@ struct Stats {
   let today: String
   let total, xp, count, target, nextTarget, best, streak, wins: Int
   let logged: Bool
+  let detailed: Bool
   let heatmap: [[String]]
   var intoLevel: Int { xp % 500 }
   static func experience(workouts: Int, wins: Int) -> Int { workouts * 100 + wins * 200 }
@@ -190,6 +226,7 @@ struct Stats {
     wins = won.count
     total = days.count
     logged = days.contains(today)
+    detailed = history.sessions.contains { $0.day == today && $0.runs?.isEmpty == false }
     xp = Self.experience(workouts: total, wins: wins)
     count = counts[week] ?? 0
     target = history.target(week)

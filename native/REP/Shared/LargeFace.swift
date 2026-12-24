@@ -53,7 +53,7 @@ struct LargeFace: View {
               Awards(stats: stats)
             }.frame(width: 122)
           }.padding(.vertical, gap)
-          if let revision {
+          if let revision, !stats.detailed {
             Button(intent: WorkoutIntent(stats, revision: revision)) {
               WorkoutLabel(stats: stats, compact: true)
             }.buttonStyle(.plain)

@@ -30,6 +30,24 @@ enum Sample {
         days.append(Day.shift(week, offset))
       }
       try store.commit(.restore(History(days: days, targets: targets)), day: today, revision: 0)
+      if ProcessInfo.processInfo.arguments.contains("-routineDemo") {
+        for (name, names) in [
+          (
+            "Push day",
+            [
+              "Bench press", "Incline dumbbell press", "Shoulder press", "Lateral raise",
+              "Triceps pushdown",
+            ]
+          ), ("Pull day", ["Pull-up", "Barbell row", "Face pull", "Hammer curl"]),
+          ("Leg day", ["Back squat", "Romanian deadlift", "Leg press", "Calf raise"]),
+        ] {
+          let routine = Routine(name: name, exercises: names.map { Exercise(name: $0) })
+          let state = try store.read()
+          try store.commit(
+            .train(.save(routine), expected: state.training.revision), day: today,
+            revision: state.revision)
+        }
+      }
     } catch { assertionFailure(error.localizedDescription) }
     return store
   }()

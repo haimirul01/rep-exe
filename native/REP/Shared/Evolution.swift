@@ -43,7 +43,7 @@ extension History {
     trackAchievements(before: before, after: after, day: day)
     var state = previous.evolution ?? EvolutionState(presented: Flame.at(before.best).rawValue)
     if state.eligible(after) == nil { state.clear() }
-    if case .correction(let changedDay, _) = edit {
+    if case .correction(let changedDay, _, _) = edit {
       // Keep eligible queued widget events, silently acknowledge only new awards.
       if var record = achievements {
         for item in Achievement.allCases {

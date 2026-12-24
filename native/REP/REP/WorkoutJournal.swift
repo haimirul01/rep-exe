@@ -14,6 +14,7 @@ struct WorkoutJournal: View {
     let add: Bool
     let revision: Int
     let delta: Int
+    let detailedID: String?
     var id: String { day }
     var action: String { add ? "Add workout" : "Remove workout" }
   }
@@ -80,8 +81,9 @@ struct WorkoutJournal: View {
         let confirm = {
           guard history.revision == change.revision else { return }
           let edit: History.Edit =
-            change.day == stats.today
-            ? .workout(change.add) : .correction(day: change.day, add: change.add)
+            change.day == stats.today && change.detailedID == nil
+            ? .workout(change.add)
+            : .correction(day: change.day, add: change.add, deleting: change.detailedID)
           if change.day == stats.today { dismiss() }
           save(edit, change.revision)
         }
@@ -89,11 +91,14 @@ struct WorkoutJournal: View {
         let bonus =
           abs(change.delta) > Stats.experience(workouts: 1, wins: 0)
           ? " including the weekly bonus" : ""
+        let warning =
+          change.detailedID == nil
+          ? "" : "\nThis permanently deletes all saved exercise checklists for this day."
         return Alert(
           title: Text(change.action + "?"),
           message: Text(
             dateLabel(change.day) + "\n" + (change.add ? "+" : "−")
-              + "\(abs(change.delta)) XP\(bonus). Streaks and achievements will update."),
+              + "\(abs(change.delta)) XP\(bonus). Streaks and achievements will update." + warning),
           primaryButton: change.add
             ? .default(label, action: confirm) : .destructive(label, action: confirm),
           secondaryButton: .cancel())
@@ -160,6 +165,8 @@ struct WorkoutJournal: View {
   }
 
   private func details(done: Bool) -> some View {
+    let session = history.sessions.first { $0.day == selected }
+    let runs = session?.runs ?? []
     let week = Day.monday(selected)
     let end = Day.shift(week, 7)
     let count = history.days.filter { $0 >= week && $0 < end }.count
@@ -184,6 +191,24 @@ struct WorkoutJournal: View {
           + (count >= target ? "  ·  +200 XP" : "")
       )
       .font(.footnote.monospacedDigit()).foregroundStyle(Color.fog)
+      ForEach(runs) { run in
+        VStack(alignment: .leading, spacing: 10) {
+          HStack {
+            Text(run.routine.name).font(.headline)
+            Spacer()
+            Text("\(run.completed)/\(run.rows.count)").font(.subheadline.monospaced().bold())
+              .foregroundStyle(Color.ice)
+          }
+          ForEach(run.rows) { row in
+            Label(
+              row.exercise.name,
+              systemImage: row.completed ? "checkmark.circle.fill" : "minus.circle"
+            )
+            .font(.subheadline).foregroundStyle(row.completed ? Color.ice : Color.fog)
+            .accessibilityLabel(row.exercise.name + (row.completed ? ", completed" : ", skipped"))
+          }
+        }.padding(.vertical, 6)
+      }
       if stats.total == 0 {
         Text("Select a past day to add a missed workout, or log your first workout today.").font(
           .subheadline
@@ -195,7 +220,7 @@ struct WorkoutJournal: View {
       Button {
         pending = Change(
           day: selected, add: !done, revision: history.revision,
-          delta: done ? -xp : xp)
+          delta: done ? -xp : xp, detailedID: runs.isEmpty ? nil : session?.id)
       } label: {
         Label(
           done ? "Remove workout" : "Add workout",
